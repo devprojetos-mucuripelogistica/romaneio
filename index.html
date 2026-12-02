@@ -527,9 +527,12 @@ function transporte(nome, token, args) {
     return enviarPost(nome, token, args);
   });
 }
-var APP_VERSAO = '26.11-a';
+var APP_VERSAO = '02.12-a';
 /** Novidades de cada versão: aparecem uma vez, na primeira abertura depois da atualização. */
 var NOVIDADES = [
+  { v: '02.12-a', motorista: [], gestao: [
+      ['CLT no fechamento', 'Motorista CLT não aparece no arquivo do sistema de controle, então não conta mais como "produção diferente do sistema" e não trava o fechamento. Na tela do Fechamento, o Master escolhe se os CLT entram (com a produção do app) ou ficam fora daquela quinzena.']
+    ] },
   { v: '26.11-a', motorista: [
       ['Abastecimento pelo posto', 'O abastecimento do carro da empresa agora vem direto do relatório do posto. Você não precisa mais lançar abastecimento no app.', { so: ['AVULSO', 'CLT'] }],
       ['Abastecimento mais rápido', 'O abastecimento é sempre do seu cavalo: só digite os litros e o valor. Não pede mais foto do cupom nem a escolha do veículo.', { so: 'AGREGADO' }]
@@ -2737,7 +2740,7 @@ ACOES.fQ = function (d) { S.G.fq.q = +d.q; S.G.fech = null; render(); };
 ACOES.fMes = function (d) { var q = S.G.fq; q.mes += +d.d; if (q.mes < 1) { q.mes = 12; q.ano--; } if (q.mes > 12) { q.mes = 1; q.ano++; } S.G.fech = null; render(); };
 function fCarregar() { var p = fechPeriodo(); callRapido('gFechamento', p, function (f) { S.G.fech = f; desenharFech(); }); }
 function fAplicar(f) { S.G.fech = f; limparRapido(); desenharFech(); }
-var FST = { OK: ['CONFERE', '#F1F4D6', '#4A5200'], DIFERENTE: ['DIFERENTE', '#E8A33D', '#3D2600'], SO_APP: ['SÓ NO APP', '#1C75BB', '#fff'], SO_SISTEMA: ['SÓ NO SISTEMA', '#C2410C', '#fff'], SEM_ARQUIVO: ['SEM ARQUIVO', '#EEF1F4', '#5B6773'] };
+var FST = { CLT_APP: ['CLT · SÓ NO APP', '#E8F2FA', '#145A90'], OK: ['CONFERE', '#F1F4D6', '#4A5200'], DIFERENTE: ['DIFERENTE', '#E8A33D', '#3D2600'], SO_APP: ['SÓ NO APP', '#1C75BB', '#fff'], SO_SISTEMA: ['SÓ NO SISTEMA', '#C2410C', '#fff'], SEM_ARQUIVO: ['SEM ARQUIVO', '#EEF1F4', '#5B6773'] };
 function desenharFech() {
   var f = S.G.fech, box = document.getElementById('fRes'); if (!f || !box) return;
   var fechado = f.registro && f.registro.status === 'FECHADO', aba = S.G.fAba || 'prod';
@@ -2750,6 +2753,7 @@ function desenharFech() {
       '<button class="g-btn" data-a="fExcel">' + I.baixar + ' Baixar Excel</button>' + (master() ? '<button class="g-btn out" data-a="fReabrir">Reabrir</button>' : '') + '</section>'
     : '<section class="g-card" style="display:flex;flex-direction:column;gap:4px"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><b style="font-size:16px">' + esc(f.rotulo) + ' · o que falta para fechar</b><span style="font-size:12px;color:#5B6773">' + f.checks.filter(function (c) { return c.ok; }).length + ' de ' + f.checks.length + ' prontos</span></div>' +
       f.checks.map(function (c) { return '<div class="passo ' + (c.ok ? 'ok' : 'nok') + '"><span class="ic">' + (c.ok ? '✓' : '!') + '</span><span class="tx">' + esc(c.txt) + '</span>' + (acoes[c.id] && (!c.ok || c.id === 'sistema' || c.id === 'posto') ? acoes[c.id] : '') + '</div>'; }).join('') +
+      blocoClt(f) +
       '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px;padding-top:12px;border-top:1px solid #EDF0F2"><div style="flex:1;font-size:13px;color:#3E4A55">' + (f.pode ? 'Tudo certo. Confira os valores na aba <b>Fechamento</b> (peças e prestadores) e realize o fechamento.' : 'O botão é liberado quando todos os passos acima estiverem prontos.') + '</div>' +
       '<button class="g-btn lime" style="height:48px;padding:0 22px;font-size:15px" data-a="fFechar"' + (f.pode && master() ? '' : ' disabled style="height:48px;padding:0 22px;font-size:15px;opacity:.45;cursor:not-allowed"') + '>' + I.ok + ' REALIZAR FECHAMENTO</button></div></section>';
   var t = f.totais;
@@ -2758,21 +2762,35 @@ function desenharFech() {
   var tabs = '<div class="g-tabs"><button class="' + (aba === 'prod' ? 'on' : '') + '" data-a="fAba" data-v="prod">Produção x Sistema</button><button class="' + (aba === 'comb' ? 'on' : '') + '" data-a="fAba" data-v="comb">Abastecimento</button><button class="' + (aba === 'fech' ? 'on' : '') + '" data-a="fAba" data-v="fech">Fechamento (líquido)</button></div>';
   box.innerHTML = topo + kpis + tabs + (aba === 'prod' ? fechProd(f) : aba === 'comb' ? fechComb(f) : fechLiquido(f, fechado));
 }
+/** CLT não está no arquivo do sistema: o Master escolhe se entram no fechamento (com a produção do app). */
+function blocoClt(f) {
+  if (!f.clt || !f.clt.motoristas) return '';
+  var inc = f.incluirClt !== false;
+  return '<div class="passo ok" style="flex-wrap:wrap"><span class="ic" style="background:#145A90">C</span><span class="tx"><b>' + f.clt.motoristas + ' motorista(s) CLT</b> (' + f.clt.lancamentos + ' lançamento(s)). Eles não aparecem no arquivo do sistema de controle: ' +
+    (inc ? 'entram no fechamento só com a produção do app.' : '<b>ficam fora deste fechamento</b>.') + '</span>' +
+    (master() ? '<div class="g-seg"><button class="' + (inc ? 'on' : '') + '" data-a="fClt" data-v="1">Incluir CLT</button><button class="' + (inc ? '' : 'on') + '" data-a="fClt" data-v="0">Não incluir</button></div>' : '') + '</div>';
+}
+ACOES.fClt = function (d) {
+  var p = fechPeriodo(), inc = d.v === '1';
+  if ((S.G.fech && S.G.fech.incluirClt !== false) === inc) return;
+  call('gFechClt', { de: p.de, ate: p.ate, incluir: inc }).then(function (f) { fAplicar(f); toast(inc ? 'CLT incluídos no fechamento (produção do app).' : 'CLT fora deste fechamento.'); }).catch(falha);
+};
 ACOES.fAba = function (d) { S.G.fAba = d.v; desenharFech(); var t = document.querySelector('.g-tabs'); if (t && t.scrollIntoView) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 function fechProd(f) {
   var cel = function (x) { return x ? x[0] + ' · ' + br(x[1]) : '<span style="color:#9AA5AF">–</span>'; };
   var dif = function (l) { if (!l.app || !l.sis) return ''; var d = l.app.total[1] - l.sis.total[1]; return Math.abs(d) < 0.01 ? '<span style="color:#3F8F1F">0,00</span>' : '<b style="color:' + (d > 0 ? '#C2410C' : '#145A90') + '">' + br(d) + '</b>'; };
   var ruim = function (a, b) { return a && b && (a[0] !== b[0] || Math.abs(a[1] - b[1]) >= 0.01) ? ' style="background:#FFF1D6"' : ''; };
-  var ord = f.linhas.slice().sort(function (a, b) { return (a.status === 'OK') - (b.status === 'OK') || (a.nome < b.nome ? -1 : 1); });
+  var bom = function (l) { return l.status === 'OK' || l.status === 'CLT_APP' || l.fora ? 1 : 0; };
+  var ord = f.linhas.slice().sort(function (a, b) { return bom(a) - bom(b) || (a.nome < b.nome ? -1 : 1); });
   return '<section class="g-tablebox"><div class="hd"><b>Produção de cada motorista: app (conferido) x sistema de controle</b><span style="font-size:12px;color:#5B6773">quantidade · valor</span></div><div class="g-scroll"><table class="g" style="min-width:1250px"><thead><tr><th>Motorista</th><th>Pago como</th>' +
     '<th class="n">App: batendo</th><th class="n">cheio</th><th class="n">vazio</th><th class="n">total</th><th class="n">Sistema: batendo</th><th class="n">cheio</th><th class="n">vazio</th><th class="n">total</th><th class="n">App − sistema</th><th>Situação</th><th></th></tr></thead><tbody>' +
     (ord.length ? ord.map(function (l) {
       var a = l.app, s0 = l.sis, st = FST[l.status] || FST.OK;
-      return '<tr><td><b>' + esc(l.nome) + '</b>' + (a ? '<div style="font-size:11px;color:#5B6773">' + (a.ajustes ? a.ajustes + ' ajuste(s)' : '') + '</div>' : '') + '</td><td>' + chipVinc(l.pagamento || l.vinculo) + '</td>' +
+      return '<tr' + (l.fora ? ' style="opacity:.55"' : '') + '><td><b>' + esc(l.nome) + '</b>' + (a ? '<div style="font-size:11px;color:#5B6773">' + (a.ajustes ? a.ajustes + ' ajuste(s)' : '') + '</div>' : '') + '</td><td>' + chipVinc(l.pagamento || l.vinculo) + '</td>' +
         '<td class="n"' + ruim(a && a.batendo, s0 && s0.batendo) + '>' + cel(a && a.batendo) + '</td><td class="n"' + ruim(a && a.cheio, s0 && s0.cheio) + '>' + cel(a && a.cheio) + '</td><td class="n"' + ruim(a && a.vazio, s0 && s0.vazio) + '>' + cel(a && a.vazio) + '</td><td class="n"><b>' + cel(a && a.total) + '</b></td>' +
         '<td class="n">' + cel(s0 && s0.batendo) + '</td><td class="n">' + cel(s0 && s0.cheio) + '</td><td class="n">' + cel(s0 && s0.vazio) + '</td><td class="n"><b>' + cel(s0 && s0.total) + '</b></td><td class="n">' + dif(l) + '</td>' +
-        '<td><span class="g-chip" style="background:' + st[1] + ';color:' + st[2] + '">' + st[0] + '</span></td>' +
-        '<td style="white-space:nowrap">' + (l.motorista_id && l.status !== 'OK' ? '<button class="g-btn sm out" data-a="gConfDe" data-id="' + l.motorista_id + '">Conferir</button> <button class="g-btn sm out" data-a="pDoMotFech" data-id="' + l.motorista_id + '">Produção</button>' : '') + '</td></tr>';
+        '<td><span class="g-chip" style="background:' + st[1] + ';color:' + st[2] + '">' + st[0] + '</span>' + (l.fora ? '<div><span class="g-chip" style="background:#EEF1F4;color:#5B6773;margin-top:3px">FORA DO FECHAMENTO</span></div>' : '') + '</td>' +
+        '<td style="white-space:nowrap">' + (l.motorista_id && !bom(l) ? '<button class="g-btn sm out" data-a="gConfDe" data-id="' + l.motorista_id + '">Conferir</button> <button class="g-btn sm out" data-a="pDoMotFech" data-id="' + l.motorista_id + '">Produção</button>' : '') + '</td></tr>';
     }).join('') : '<tr><td colspan="13" style="text-align:center;color:#5B6773;padding:24px">Nenhuma produção nessa quinzena.</td></tr>') + '</tbody></table></div></section>';
 }
 ACOES.pDoMotFech = function (d) { var p = fechPeriodo(); S.G.per = p; S.G.pMot = d.id; ir('gpainel'); };
@@ -2902,7 +2920,7 @@ function xlsxFechamento(f) {
     tit(wsP, 'A1', 'PRODUÇÃO - ' + titulo, 'J1');
     cab(wsP, 3, 1, ['NOME DO MOTORISTA', 'VÍNCULO DO MOTORISTA', 'MOVIMENTO BATENDO', 'MOVIMENTO CHEIO', 'MOVIMENTO VAZIO', 'TOTAL DE MOVIMENTOS', 'VALOR BATENDO', 'VALOR CHEIO', 'VALOR VAZIO', 'VALOR TOTAL']);
     r = 4;
-    f.linhas.filter(function (l) { return l.app; }).forEach(function (l) {
+    f.linhas.filter(function (l) { return l.app && !l.fora; }).forEach(function (l) {
       var a = l.app, row = wsP.getRow(r);
       row.values = [l.nome, vinc(l.pagamento || l.vinculo), a.batendo[0], a.cheio[0], a.vazio[0], a.total[0], a.batendo[1], a.cheio[1], a.vazio[1], a.total[1]];
       for (var c = 7; c <= 10; c++) row.getCell(c).numFmt = XL.moeda;
