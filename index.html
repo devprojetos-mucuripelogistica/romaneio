@@ -247,6 +247,15 @@ table.g tr.falta td{background:#EEF5FC}
 table.g tr.sobra td{background:#FDF0EA}
 .offbar{display:flex;align-items:center;gap:10px;width:100%;border:0;text-align:left;padding:10px 14px;font-size:13px;line-height:1.35;font-family:inherit;position:sticky;top:calc(60px + env(safe-area-inset-top));z-index:4}
 .offbar svg{flex-shrink:0;width:20px;height:20px}
+.verbar{display:flex;align-items:center;gap:10px;width:100%;padding:9px 14px;font-size:13px;line-height:1.35;background:#E8F0F7;color:#0B3D61;border-bottom:1px solid #C9D8E6;position:sticky;top:calc(60px + env(safe-area-inset-top));z-index:4}
+.verbar button{border:1.5px solid #0B3D61;background:transparent;color:#0B3D61;font-weight:800;font-size:12px;border-radius:8px;padding:6px 10px;font-family:inherit}
+[data-tema="escuro"] .verbar{background:#13263A;color:#DCE8F3;border-color:#22384D}[data-tema="escuro"] .verbar button{color:#DCE8F3;border-color:#DCE8F3}
+.esc-op{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font-family:inherit;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:14px}
+.esc-op.forte{background:#0B3D61;color:#fff;border-color:#0B3D61}
+.esc-op .t{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}.esc-op .t b{font-size:16px}.esc-op .t span{font-size:12px;opacity:.8}
+.rec-aviso{display:flex;align-items:center;gap:10px;width:100%;text-align:left;font-family:inherit;border:1.5px solid #E8A33D;background:#FFF6E6;color:#5C3B00;border-radius:12px;padding:12px 14px;font-size:14px}
+[data-tema="escuro"] .rec-aviso{background:#3A2A10;color:#FFE2B0}
+.bdg{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#D64545;color:#fff;font-size:11px;font-weight:800}
 .offbar.off{background:#FFF1D6;color:#6B4100;border-bottom:1px solid #E8A33D}
 .offbar.semnet{background:#EEF1F4;color:#3E4A55;border-bottom:1px solid #D5DCE3}
 .offbar.env{background:#E3F0FA;color:#0F4A75;border-bottom:1px solid #9CC6E8}
@@ -514,8 +523,9 @@ var API_URL = window.ROMANEIO_API || '';
 function transporte(nome, token, args) {
   if (NO_GOOGLE) {
     return new Promise(function (res, rej) {
-      google.script.run.withSuccessHandler(res)
-        .withFailureHandler(function (e) { rej(new Error(e && e.message ? e.message : 'Sem conexão. Tente de novo.')); })
+      var feito = false, lim = setTimeout(function () { if (feito) return; feito = true; var e = new Error('A internet está muito lenta e o envio não terminou. Tente de novo.'); e.rede = true; rej(e); }, nome === 'enviarFoto' ? 90000 : 60000);
+      google.script.run.withSuccessHandler(function (r) { if (feito) return; feito = true; clearTimeout(lim); res(r); })
+        .withFailureHandler(function (e) { if (feito) return; feito = true; clearTimeout(lim); rej(new Error(e && e.message ? e.message : 'Sem conexão. Tente de novo.')); })
         .api(nome, token, args);
     });
   }
@@ -527,9 +537,23 @@ function transporte(nome, token, args) {
     return enviarPost(nome, token, args);
   });
 }
-var APP_VERSAO = '02.12-a';
+var APP_VERSAO = '29.12-a';
 /** Novidades de cada versão: aparecem uma vez, na primeira abertura depois da atualização. */
 var NOVIDADES = [
+  { v: '29.12-a', motorista: [
+      ['Dono do caminhão', 'Se você é dono do caminhão que outro motorista dirige, ao entrar o app pergunta se você quer abrir o SEU app ou acompanhar o app do motorista. Acompanhando, você vê tudo, mas não lança nem muda nada.'],
+      ['Meus recibos', 'Os recibos da quinzena aparecem no app: em Perfil, toque em "Meus recibos" para conferir e assinar. Quando o caminhão é de outra pessoa, quem assina o recibo é o dono.']
+    ], gestao: [
+      ['Donos de caminhão', 'Nova aba em Cadastros: "Donos de caminhão", para quem é dono mas não é motorista da frota. Ao cadastrar, o sistema cria a senha de 4 números dele.'],
+      ['Dono do caminhão no veículo', 'No cadastro do veículo agregado, o campo "Dono do caminhão" diz de quem é o caminhão: o próprio agregado, outro motorista da frota ou um dono de fora. O dono acompanha o app de quem dirige (só ver) e assina o recibo no sistema de fechamento.'],
+      ['Recibos ligados ao Driver Control', 'O app abre a tela "Meus recibos" do sistema de fechamento já com a pessoa identificada, e mostra no Hoje quantos recibos esperam a assinatura dela.']
+    ] },
+  { v: '15.12-a', motorista: [
+      ['Foto do KM mais segura', 'Com sinal fraco, a foto do painel fica guardada no celular e o dia abre ou encerra normalmente. Se a câmera do app não abrir, aparece o botão para usar a câmera do celular.']
+    ], gestao: [
+      ['Foto do KM: correção do travamento', 'Corrigido o erro "Foto do KM não encontrada" que aparecia com sinal fraco e fazia o motorista tirar a foto de novo sem conseguir abrir ou encerrar o dia. A câmera também não fica mais parada: se não abrir ou não mostrar imagem, o app oferece a câmera do celular.'],
+      ['Falhas do app no Log', 'Quando a câmera ou o envio da foto falha no celular de um motorista, isso aparece no Log de alterações (tipo "Falha no app"), com a etapa, o erro e o aparelho.']
+    ] },
   { v: '02.12-a', motorista: [], gestao: [
       ['CLT no fechamento', 'Motorista CLT não aparece no arquivo do sistema de controle, então não conta mais como "produção diferente do sistema" e não trava o fechamento. Na tela do Fechamento, o Master escolhe se os CLT entram (com a produção do app) ou ficam fora daquela quinzena.']
     ] },
@@ -668,7 +692,8 @@ function lerConfigAtual() {
 function erroRede(msg) { var e = new Error(msg); e.rede = true; return e; }
 function enviarPost(nome, token, args) {
   var ctrl = window.AbortController ? new AbortController() : null;
-  var limite = ctrl ? setTimeout(function () { ctrl.abort(); }, nome === 'enviarFoto' ? 90000 : 45000) : 0;   // sinal fraco: não fica esperando para sempre
+  // sinal fraco: não fica esperando para sempre. Foto com modo offline: em 35 s fica guardada no celular e o motorista segue
+  var limite = ctrl ? setTimeout(function () { ctrl.abort(); }, nome === 'enviarFoto' ? (OFF.ativo ? 35000 : 90000) : 45000) : 0;
   return fetch(String(API_URL).trim(), { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ nome: nome, token: token, args: args }), signal: ctrl ? ctrl.signal : undefined })
     .then(function (r) { clearTimeout(limite); if (!r.ok) throw erroRede('O servidor não respondeu (' + r.status + '). Tente de novo.'); return r.text(); },
       function () { clearTimeout(limite); throw erroRede(navigator.onLine === false ? 'Sem internet.' : 'Não consegui falar com o Apps Script. Confira a internet. Se a internet estiver ok, confira se a implantação está como "Qualquer pessoa". [versão ' + APP_VERSAO + ']'); });
@@ -686,6 +711,7 @@ function call(nome, args, quieto, tentativa) {
     }
     if (!quieto) carregando(false);
     if (j.ok) return j.data;
+    if (j.erro === 'SESSAO' && S.ver && ls('rd_base') && nome !== 'quemSou') { voltarEscolha(); throw new Error('Você não acompanha mais este motorista.'); }
     if (j.erro === 'SESSAO') { sairLocal(); throw new Error('Sua sessão expirou. Entre de novo.'); }
     if (ocupado(j.erro)) { var eo = new Error('O sistema está muito ocupado agora. Espere um pouco e tente de novo.'); eo.rede = true; throw eo; }   // na fila do celular: tenta de novo depois, sem marcar erro
     throw new Error(j.erro);
@@ -729,7 +755,7 @@ var IDB = (function () {
 })();
 function jsonLs(k, v) { if (v === undefined) { try { return JSON.parse(ls(k) || 'null'); } catch (e) { return null; } } ls(k, v === null ? null : JSON.stringify(v)); }
 function dadosOff() { return jsonLs('rd_dados') || { extras: {}, extrasComTrajeto: ['BATENDO'], locais: [], veiculos: [], livres: [] }; }
-function guardarEstado() { if (S.est) { try { jsonLs('rd_est', S.est); } catch (e) { /* cheio */ } } }
+function guardarEstado() { if (S.est && !S.ver) { try { jsonLs('rd_est', S.est); } catch (e) { /* cheio */ } } }
 function contarFila() { if (!OFF.ativo) return Promise.resolve(0); return IDB.todos().then(function (l) { OFF.n = l.filter(function (x) { return x.nome !== 'enviarFoto'; }).length; OFF.erro = (l.filter(function (x) { return x.erro; })[0]) || null; barraOffline(); return l.length; }).catch(function () { return 0; }); }
 function rotuloAcao(nome, a) {
   if (nome === 'abrirOperacao') return 'Abrir operação' + (a.placa ? ' · ' + a.placa : '');
@@ -812,11 +838,19 @@ var LOCAL = {
  * Sem internet (ou com coisas na fila): faz no celular, guarda na fila e envia depois.
  */
 function acao(nome, args) {
+  if (S.ver) return Promise.reject(new Error(MSG_VER));
   args = args || {}; args.cid = args.cid || uid(); args.quando = args.quando || agoraLocal();
   if (nome === 'encerrarOperacao' && S.est && S.est.operacao) { args.op_id = S.est.operacao.id; jsonLs('rd_folha', { id: S.est.operacao.id, lancamentos: S.est.lancamentos, abast: S.est.abastecimentos, trocas: S.est.trocas }); }
   if (!OFF.ativo) return call(nome, args);
   return contarFila().then(function (n) {
-    if (!n && navigator.onLine !== false) return call(nome, args).catch(function (e) { if (e.rede) return guardarNaFila(nome, args); throw e; });
+    // foto que ficou guardada no celular e já subiu sozinha: usa o número dela no Drive (antes ia "local:…" e o servidor dizia "foto não encontrada")
+    var envio = trocarFotosLocais(args), temLocal = /"local:/.test(JSON.stringify(envio));
+    if (!n && temLocal) {
+      registrarFalha('foto perdida', 'foto guardada no celular sumiu antes de enviar (' + nome + ')');
+      if (S.K) { S.K.foto_id = null; S.K.thumb = null; setTimeout(render, 0); }
+      return Promise.reject(new Error('A foto do painel não está mais no celular. Tire a foto de novo.'));
+    }
+    if (!n && navigator.onLine !== false) return call(nome, envio).catch(function (e) { if (e.rede) return guardarNaFila(nome, args); throw e; });
     return guardarNaFila(nome, args);
   });
 }
@@ -851,6 +885,24 @@ function guardarNaFila(nome, args) {
   }
   return IDB.add({ nome: nome, args: args, criado: agoraLocal(), rotulo: rotuloAcao(nome, args) }).then(fim);
 }
+/** Falha no celular (câmera, foto, envio): vai para o Log da gestão, para o escritório saber o que aconteceu. Sem internet, guarda e manda depois. */
+var FALHAS_N = 0;
+function registrarFalha(etapa, erro) {
+  try {
+    if (FALHAS_N >= 15) return; FALHAS_N++;
+    var info = { etapa: etapa, erro: String(erro || '').slice(0, 300), tela: S.tela || '', versao: APP_VERSAO, modo: NO_GOOGLE ? 'link do Google' : 'app instalado',
+      online: navigator.onLine !== false, aparelho: String(navigator.userAgent || '').slice(0, 220), quando: agoraLocal() };
+    var l = jsonLs('rd_falhas') || []; l.push(info); jsonLs('rd_falhas', l.slice(-10));
+    enviarFalhas();
+  } catch (e) { }
+}
+function enviarFalhas() {
+  var l = jsonLs('rd_falhas') || [];
+  if (!l.length || !S.token || navigator.onLine === false || enviarFalhas.indo) return;
+  enviarFalhas.indo = true;
+  call('registrarFalha', { lista: l }, true).then(function () { var agora = jsonLs('rd_falhas') || []; jsonLs('rd_falhas', agora.slice(l.length)); })
+    .catch(function () { }).then(function () { enviarFalhas.indo = false; });
+}
 /** Foto (KM ou cupom): sem internet fica guardada no celular e vai antes da ação que usa ela. */
 function enviarFotoOff(dataUrl, tipo) {
   var args = { mime: 'image/jpeg', tipo: tipo, tirada_em: agoraLocal(), cid: uid() };
@@ -881,7 +933,8 @@ function trocarFotosLocais(args) {
   return JSON.parse(JSON.stringify(args).replace(/"local:([A-Za-z0-9_-]+)"/g, function (m0, c) { return mapa[c] ? '"' + mapa[c] + '"' : m0; }));
 }
 function sincronizar() {
-  if (!OFF.ativo || OFF.enviando || !S.token || !S.est || navigator.onLine === false) return;
+  try { enviarFalhas(); } catch (e) { }
+  if (!OFF.ativo || OFF.enviando || !S.token || !S.est || S.ver || navigator.onLine === false) return;
   var dono = ls('rd_fila_mot'); if (dono && S.est.motorista && dono !== S.est.motorista.id) return;   // fila de outro motorista neste celular
   IDB.todos().then(function (l) {
     if (!l.length) return;
@@ -914,7 +967,7 @@ function terminouEnvio() {
   atualizarDadosOff(true);
 }
 function atualizarDadosOff(forcar) {
-  if (!OFF.ativo || !S.token) return;
+  if (!OFF.ativo || !S.token || S.ver) return;
   var d = jsonLs('rd_dados');
   if (!forcar && d && d.baixado && Date.now() - d.baixado < 6 * 3600000) return;
   call('dadosOffline', {}, true).then(function (r) { r.baixado = Date.now(); jsonLs('rd_dados', r); }).catch(function () { });
@@ -1095,7 +1148,10 @@ function render() {
   if (m) m.classList.toggle('tt', !!app.querySelector('.m-app > .tabs'));
   if (t.depois) t.depois();
   if (S.tela && S.tela.charAt(0) === 'g') setTimeout(resumoFiltros, 0);
-  if (OFF.ativo && S.est && S.tela && S.tela.charAt(0) !== 'g') barraOffline();
+  document.body.classList.toggle('somente-ver', !!S.ver);
+  if (S.ver && S.est && S.tela && S.tela.charAt(0) !== 'g' && ['escolha', 'login'].indexOf(S.tela) < 0) faixaVer();
+  else if (OFF.ativo && S.est && S.tela && S.tela.charAt(0) !== 'g') barraOffline();
+  if (S.tela === 'hoje' && !S.ver && S.recPend > 0) avisoRecibos();
   if (S.token && !S._novidades && (S.tela === 'hoje' || TELAS_GESTAO.indexOf(S.tela) >= 0)) { S._novidades = true; checarNovidades(); }
   document.body.classList.toggle('perfil-limitado', !!(S.G && S.G.user && limitado() && S.tela && S.tela.charAt(0) === 'g'));
   if (ls('rd_voz') === 'auto' && FALAS[S.tela]) falar(typeof FALAS[S.tela] === 'function' ? FALAS[S.tela]() : FALAS[S.tela]);
@@ -1105,6 +1161,7 @@ document.addEventListener('click', function (e) {
   var el = e.target.closest('[data-a]');
   if (!el) return;
   var fn = ACOES[el.getAttribute('data-a')];
+  if (S.ver && (BLOQ_VER_[el.getAttribute('data-a')] || (el.getAttribute('data-a') === 'nav' && NAV_BLOQ_VER_[el.dataset.t]))) { e.preventDefault(); return toast(MSG_VER, true); }
   // clique em algo DENTRO da janela (botão de arquivo, caixa de marcar…) não pode ser bloqueado pelo fundo da janela
   if (el.getAttribute('data-a') === 'fecharModalFundo' && e.target !== el) return;
   if (fn) { e.preventDefault(); fn(el.dataset, el, e); }
@@ -1146,22 +1203,23 @@ ACOES.fecharModalFundo = function (d, el, e) { if (e.target === el && !el.queryS
 function carregarEstado(destino) {
   return contarFila().then(function (n) {
     // com coisas na fila, o que vale é o que está no celular até terminar o envio
-    if (n && jsonLs('rd_est')) { S.est = jsonLs('rd_est'); S.est.hoje = hojeIso(); ir(destino || 'hoje'); sincronizar(); return; }
+    if (n && jsonLs('rd_est') && !S.ver) { S.est = jsonLs('rd_est'); S.est.hoje = hojeIso(); ir(destino || 'hoje'); sincronizar(); return; }
     return call('estado').then(function (est) { aplicarEstado(est, destino); }, function (e) {
-      if (e.rede && OFF.ativo && jsonLs('rd_est')) { S.est = jsonLs('rd_est'); S.est.hoje = hojeIso(); ir(destino || 'hoje'); return; }
+      if (e.rede && OFF.ativo && jsonLs('rd_est') && !S.ver) { S.est = jsonLs('rd_est'); S.est.hoje = hojeIso(); ir(destino || 'hoje'); return; }
       throw e;
     });
   }).catch(falha);
 }
-function carregarEstadoOuLocal() { if (OFF.n) { S.est = jsonLs('rd_est') || S.est; render(); } else carregarEstado(S.tela); }
+function carregarEstadoOuLocal() { if (OFF.n && !S.ver) { S.est = jsonLs('rd_est') || S.est; render(); } else carregarEstado(S.tela); }
 /** As ações do motorista já devolvem o estado novo: uma ida ao servidor só. */
 function aplicarEstado(est, destino) {
   S.est = est;
-  if (est && est.motorista) { guardarEstado(); atualizarDadosOff(); }
+  if (est && est.motorista && !S.ver) { guardarEstado(); atualizarDadosOff(); }
   ir(destino || 'hoje'); // menu principal, com ou sem operação aberta
+  if (est && est.recibos && !S.ver) pegarRecibosPendentes();
 }
 function fmtKm(n) { return String(Math.round(+n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
-function sairLocal() { ls('rd_token', null); S.token = null; S.est = null; ir(location.hash === '#gestao' || S.tela && S.tela.charAt(0) === 'g' ? 'glogin' : 'login'); }
+function sairLocal() { ls('rd_token', null); ls('rd_base', null); ls('rd_ver', null); S.token = null; S.est = null; S.ver = null; S.dono = null; S.recPend = 0; ir(location.hash === '#gestao' || S.tela && S.tela.charAt(0) === 'g' ? 'glogin' : 'login'); }
 
 /* ---------- Login ---------- */
 FALAS.login = 'Digite seu CPF e sua senha de quatro números. Depois toque em entrar.';
@@ -1188,15 +1246,129 @@ ACOES.entrar = function () {
   var cpf = document.getElementById('cpf').value, pin = document.getElementById('pin').value;
   if (cpf.replace(/\D/g, '').length !== 11 || pin.length !== 4) return toast('Confira o CPF e a senha de 4 números.', true);
   call('login', { cpf: cpf, pin: pin }).then(function (r) {
-    S.token = r.token; ls('rd_token', r.token); ls('rd_tipo', 'MOTORISTA');
+    S.token = r.token; ls('rd_token', r.token); ls('rd_tipo', r.tipo === 'DONO' ? 'DONO' : 'MOTORISTA'); ls('rd_ver', null); S.ver = null; S.dono = null;
+    // dono de caminhão (de fora, ou motorista da frota com motoristas no caminhão dele): escolhe o que abrir
+    if (r.tipo === 'DONO' || (r.acompanha && r.acompanha.length)) { ls('rd_base', r.token); S.dono = { tipo: r.tipo, nome: r.nome, acompanha: r.acompanha || [] }; return ir('escolha'); }
+    ls('rd_base', null);
+    return entrarNoMeuApp();
+  }, function (e) { if (e.rede) throw new Error('Sem internet. Para entrar a primeira vez neste celular, precisa de internet.'); throw e; }).catch(falha);
+};
+/** Depois do login (ou da escolha "meu app"): estado do motorista, respeitando o que está na fila do celular. */
+function entrarNoMeuApp() {
     var dono = ls('rd_fila_mot');
     return call('estado').then(function (est) {
       if (dono && est.motorista.id !== dono) toast('Este celular tem registros de outro motorista aguardando envio. Eles vão quando ele entrar de novo.', true);
       else if (dono && jsonLs('rd_est')) { S.est = jsonLs('rd_est'); S.est.hoje = hojeIso(); ir('hoje'); sincronizar(); return; }
       aplicarEstado(est);
     });
-  }, function (e) { if (e.rede) throw new Error('Sem internet. Para entrar a primeira vez neste celular, precisa de internet.'); throw e; }).catch(falha);
+}
+
+/* ---------- Dono de caminhão: escolher o app e acompanhar motoristas (só ver) ---------- */
+var MSG_VER = 'Você está só acompanhando este motorista: não dá para lançar nem mudar nada.';
+var BLOQ_VER_ = { iniciarWiz: 1, escW: 1, wizProx: 1, wizVoltar: 1, finalizar: 1, irPasso: 1, abrirOp: 1, encerrarDia: 1, editarLanc: 1, apagarLanc: 1, apagarAbast: 1, confTroca: 1,
+  kmFoto: 1, fotoCupom: 1, escPlaca: 1, escFolha: 1, mudarFolha: 1, meiaNoiteSim: 1, trocarPin: 1, salvarPin: 1, meuEmail: 1, salvarMeuEmail: 1, agora: 1, tecla: 1, teclaL: 1,
+  usarSug: 1, digCont: 1, digKm: 1, digLocal: 1, mudaHora: 1, offEnviar: 1 };
+var NAV_BLOQ_VER_ = { abrir: 1, abrirQuebra: 1, novo: 1, trocar: 1, encerrar: 1, wiz: 1 };
+(function () {   // esconde os botões de lançar/mudar no modo só ver
+  var sel = Object.keys(BLOQ_VER_).map(function (k) { return 'body.somente-ver [data-a="' + k + '"]'; })
+    .concat(Object.keys(NAV_BLOQ_VER_).map(function (k) { return 'body.somente-ver [data-a="nav"][data-t="' + k + '"]'; }));
+  var st = document.createElement('style'); st.textContent = sel.join(',') + '{display:none!important}'; document.head.appendChild(st);
+})();
+function primeiroNome(n) { n = String(n || '').trim().split(' ')[0] || ''; return n.charAt(0) + n.slice(1).toLowerCase(); }
+function faixaVer() {
+  var app = document.querySelector('.m-app'); if (!app || document.getElementById('verBar')) return;
+  var b = document.createElement('div'); b.id = 'verBar'; b.className = 'verbar';
+  b.innerHTML = '<span style="flex:1">Acompanhando <b>' + esc((S.est && S.est.motorista && S.est.motorista.nome) || (S.ver && S.ver.nome) || '') + '</b> · só ver</span><button data-a="trocarVer">TROCAR</button>';
+  var h = app.querySelector('.m-head'); if (h) h.insertAdjacentElement('afterend', b); else app.insertAdjacentElement('afterbegin', b);
+}
+function avisoRecibos() {
+  var corpo = document.querySelector('.m-app .m-body'); if (!corpo || document.getElementById('recAviso')) return;
+  var b = document.createElement('button'); b.id = 'recAviso'; b.className = 'rec-aviso'; b.setAttribute('data-a', 'recibos');
+  b.innerHTML = I.alerta + '<span style="flex:1"><b>' + S.recPend + (S.recPend === 1 ? ' recibo espera' : ' recibos esperam') + ' a sua assinatura.</b> Toque para conferir e assinar.</span><b>›</b>';
+  corpo.insertAdjacentElement('afterbegin', b);
+}
+function pegarRecibosPendentes(fresco) {
+  if (!fresco && S._recPendEm && Date.now() - S._recPendEm < 5 * 60000) return;
+  S._recPendEm = Date.now();
+  call('recibosPendentes', fresco ? { fresco: true } : {}, true).then(function (r) {
+    var antes = S.recPend || 0; S.recPend = r && r.n || 0;
+    if (antes !== S.recPend && ['hoje', 'perfil', 'escolha'].indexOf(S.tela) >= 0 && !document.querySelector('.modal')) render();
+  }).catch(function () { });
+}
+function voltarEscolha() {
+  var base = ls('rd_base');
+  S.ver = null; ls('rd_ver', null); S.est = null; S.dono = null;
+  if (base) { S.token = base; ls('rd_token', base); }
+  ir('escolha');
+}
+ACOES.trocarVer = voltarEscolha;
+ACOES.irEscolha = function () { if (!ls('rd_base')) ls('rd_base', S.token); voltarEscolha(); };
+ACOES.escMeu = function () {
+  S.ver = null; ls('rd_ver', null); S.est = null;
+  var base = ls('rd_base'); if (base) { S.token = base; ls('rd_token', base); }
+  entrarNoMeuApp().catch(falha);
 };
+ACOES.escVer = function (d) {
+  var base = ls('rd_base') || S.token;
+  S.token = base;
+  call('acompanhar', { motorista_id: d.id }).then(function (r) {
+    S.ver = { id: r.motorista.id, nome: r.motorista.nome }; jsonLs('rd_ver', S.ver);
+    S.token = r.token; ls('rd_token', r.token);
+    return call('estado').then(function (est) { S.est = est; ir('hoje'); });
+  }).catch(function (e) { S.ver = null; ls('rd_ver', null); S.token = base; ls('rd_token', base); falha(e); });
+};
+/** Abre a tela "Meus recibos" do sistema de fechamento, já identificado. */
+ACOES.recibos = function () {
+  var w = null;
+  try { w = window.open('', '_blank'); if (w) w.document.write('<p style="font:16px sans-serif;padding:24px;color:#0B3D61">Abrindo seus recibos…</p>'); } catch (e) { }
+  call('linkRecibos', {}).then(function (r) {
+    S._recPendEm = 0;
+    if (w && !w.closed) { try { w.location.href = r.url; return; } catch (e) { } }
+    abrirModal('<b style="font-size:17px">Meus recibos</b><span style="font-size:14px;color:var(--ink2)">Toque no botão para abrir seus recibos.</span>' +
+      '<a class="btn" href="' + esc(r.url) + '" target="_blank" rel="noopener" data-a="fecharModal">ABRIR MEUS RECIBOS ' + I.seta + '</a><button class="btn out sm" data-a="fecharModal">FECHAR</button>');
+  }).catch(function (e) { try { if (w) w.close(); } catch (x) { } falha(e); });
+};
+function carregarDono() {
+  if (S._carregandoDono) return;
+  S._carregandoDono = true;
+  call('meusMotoristas', {}, true).then(function (d) {
+    S._carregandoDono = false; S.dono = d;
+    if (S.tela === 'escolha') render();
+    if (d.recibos) pegarRecibosPendentes();
+  }).catch(function (e) { S._carregandoDono = false; falha(e); });
+}
+FALAS.escolha = function () { return S.dono && S.dono.tipo === 'MOTORISTA' ? 'Escolha: entrar no seu app, ou acompanhar um motorista que dirige o seu caminhão, só para ver.' : 'Escolha o motorista que dirige o seu caminhão para acompanhar. Você só vê, não lança nada.'; };
+TELAS.escolha = function () {
+  var d = S.dono;
+  if (!d || d.recibos === undefined) { setTimeout(carregarDono, 0); if (!d) return '<div class="m-app">' + cab('BEM-VINDO') + '<main class="m-body"><div class="empty">Carregando…</div></main></div>'; }
+  var h = '<div style="display:flex;flex-direction:column;gap:2px"><b style="font-size:20px">Olá, ' + esc(primeiroNome(d.nome)) + '!</b><span style="font-size:13px;color:var(--ink2)">O que você quer abrir?</span></div>';
+  if (d.tipo === 'MOTORISTA') h += '<button class="esc-op forte" data-a="escMeu">' + I.user + '<span class="t"><b>ENTRAR NO MEU APP</b><span>lançar a minha produção</span></span>' + I.seta + '</button>';
+  h += '<div class="lbl" style="margin-top:6px">Motoristas do seu caminhão · só ver</div>';
+  h += (d.acompanha || []).map(function (x) {
+    return '<button class="esc-op" data-a="escVer" data-id="' + esc(x.id) + '">' + I.caminhao + '<span class="t"><b>' + esc(x.nome) + '</b><span><span class="plate" style="font-size:12px">' + esc(x.placa) + '</span>' + (x.descricao ? ' · ' + esc(x.descricao) : '') + '</span></span><span class="chip blue">SÓ VER</span></button>';
+  }).join('') || '<div class="empty">Nenhum motorista ligado ao seu caminhão agora.</div>';
+  h += '<div class="info">' + I.info + '<span>Acompanhando um motorista você vê a produção e os lançamentos dele, mas <b>não lança nem muda nada</b>.</span></div>';
+  if (d.recibos) h += '<button class="esc-op" data-a="recibos">' + I.conferir + '<span class="t"><b>MEUS RECIBOS</b><span>conferir e assinar os recibos da quinzena</span></span>' + (S.recPend ? '<span class="bdg">' + S.recPend + '</span>' : I.seta) + '</button>';
+  if (d.tipo === 'DONO') h += '<button class="btn out sm" data-a="trocarPinDono">' + I.lapis + ' TROCAR MINHA SENHA</button>';
+  h += '<button class="btn out sm" data-a="nav" data-t="sair">' + I.voltar + ' SAIR DO APP</button>';
+  return '<div class="m-app">' + cab('BEM-VINDO') + '<main class="m-body">' + h + '<div style="text-align:center;font-size:10px;color:var(--muted);opacity:.7">versão ' + APP_VERSAO + '</div></main></div>';
+};
+ACOES.trocarPinDono = function () { ACOES.trocarPin(); };
+function perfilVer() {
+  var m = S.est.motorista, li = 'display:flex;align-items:center;gap:12px;padding:14px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font-weight:700;width:100%;text-align:left';
+  return '<div class="m-app">' + cab('PERFIL') + '<main class="m-body">' +
+    '<div class="card" style="display:flex;flex-direction:column;gap:6px"><b>Acompanhando ' + esc(m.nome) + '</b><span style="font-size:13px;color:var(--ink2)">Você está vendo o app deste motorista <b>só para acompanhar</b>. Não dá para lançar nem mudar nada.</span></div>' +
+    '<section class="card" style="padding:0;overflow:hidden">' +
+    '<button style="' + li + '" data-a="trocarVer">' + I.troca + ' Voltar / escolher outro motorista</button>' +
+    (S.est.recibos ? '<button style="' + li + '" data-a="recibos">' + I.conferir + ' Meus recibos</button>' : '') +
+    '<button style="' + li.replace('border-bottom:1px solid var(--line);', '').replace('color:var(--ink)', 'color:var(--pin)') + '" data-a="nav" data-t="sair">' + I.voltar + ' Sair do app</button></section></main>' + tabs('perfil') + '</div>';
+}
+function botoesDonoPerfil() {
+  var e = S.est || {}, h = '', li = 'display:flex;align-items:center;gap:12px;padding:14px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font-weight:700;width:100%;text-align:left';
+  if (e.meusMotoristas > 0) h += '<button style="' + li + '" data-a="irEscolha">' + I.caminhao + '<span style="flex:1;display:flex;flex-direction:column;gap:2px">Acompanhar meus motoristas<span style="font-size:12px;font-weight:400;color:var(--muted)">' + e.meusMotoristas + ' motorista(s) no seu caminhão · só ver</span></span></button>';
+  if (e.recibos) h += '<button style="' + li + '" data-a="recibos">' + I.conferir + '<span style="flex:1;display:flex;flex-direction:column;gap:2px">Meus recibos<span style="font-size:12px;font-weight:400;color:var(--muted)">conferir e assinar os recibos da quinzena</span></span>' + (S.recPend ? '<span class="bdg">' + S.recPend + '</span>' : '') + '</button>';
+  return h;
+}
 
 /* ---------- Abrir operação ---------- */
 FALAS.abrir = function () {
@@ -1273,9 +1445,9 @@ ACOES.kmFoto = function () {
   tirarFoto('FOTO DO PAINEL (KM)', function (dataUrl) {
     enviarFotoOff(dataUrl, 'KM').then(function (r) {
       S.K.foto_id = r.foto_id; S.K.thumb = dataUrl;
-      render(); toast('Foto do painel salva. Agora digite o KM.'); falar('Foto salva. Agora digite o quilômetro do painel.');
+      render(); toast(r.offline ? 'Sinal fraco: a foto ficou guardada no celular e vai sozinha. Agora digite o KM.' : 'Foto do painel salva. Agora digite o KM.'); falar('Foto salva. Agora digite o quilômetro do painel.');
       var i = document.getElementById('kmVal'); if (i && !S.K.km) i.focus();
-    }).catch(falha);
+    }).catch(function (e) { registrarFalha('envio da foto do KM', e.message); falha(e); });
   }, { horizontal: true });
 };
 function atualizarBotoesKm() {
@@ -1291,7 +1463,11 @@ function atualizarBotoesKm() {
     be.disabled = !!falta2; fe.textContent = falta2;
   }
 }
-TELAS.sair = function () { setTimeout(function () { call('sair').finally(sairLocal); }, 0); return ''; };
+TELAS.sair = function () {
+  var base = ls('rd_base');
+  setTimeout(function () { call('sair').finally(function () { if (base && base !== S.token) transporte('sair', base, {}).catch(function () { }); sairLocal(); }); }, 0);
+  return '';
+};
 
 function iniciais(n) { return String(n || '').split(' ').filter(function (p) { return p.length > 2; }).slice(0, 2).map(function (p) { return p[0]; }).join(''); }
 
@@ -1323,7 +1499,7 @@ ACOES.abrirOp = function () {
     S.K = null; S.modoFolha = null;
     toast(cont ? 'Folha retomada. Bom trabalho!' : 'Dia aberto. Bom trabalho!');
     aplicarEstado(est);
-  }).catch(falha);
+  }).catch(function (e) { registrarFalha('abrir o dia', e.message); falha(e); });
 };
 
 /* ---------- Hoje ---------- */
@@ -1436,7 +1612,7 @@ function telaInicioSemOperacao() {
     '<div class="card" style="display:flex;align-items:center;gap:12px"><div style="width:48px;height:48px;border-radius:24px;background:#0B3D61;color:#B6C54C;display:flex;align-items:center;justify-content:center;font-weight:800">' + esc(iniciais(m.nome)) + '</div>' +
     '<div style="display:flex;flex-direction:column;gap:3px"><b style="font-size:17px">Olá, ' + esc(nome) + '</b><span style="font-size:13px;color:var(--muted)">' + dow(e.hoje) + ' · ' + dBrA(e.hoje) + '</span></div></div>' +
     '<div class="card" style="display:flex;flex-direction:column;gap:6px"><span style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;color:var(--muted)"><span style="width:8px;height:8px;border-radius:4px;background:var(--muted)"></span>NENHUMA OPERAÇÃO ABERTA</span>' +
-    '<span style="font-size:14px;color:var(--ink2);line-height:1.45">Para lançar viagens e custos extras, primeiro abra a operação do dia.' + (lancaAbast() ? ' <b>Abastecimento pode ser lançado a qualquer hora.</b>' : '') + '</span></div>' +
+    '<span style="font-size:14px;color:var(--ink2);line-height:1.45">' + (S.ver ? 'Este motorista não está com operação aberta agora. A produção dele está em <b>Minha produção</b>.' : 'Para lançar viagens e custos extras, primeiro abra a operação do dia.' + (lancaAbast() ? ' <b>Abastecimento pode ser lançado a qualquer hora.</b>' : '')) + '</span></div>' +
     (u ? '<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div style="display:flex;flex-direction:column;gap:2px"><span class="lbl">Folha encerrada hoje</span><b style="font-size:17px">' + dow(u.data_operacional) + ' · ' + dBr(u.data_operacional) + '</b><span style="font-size:12px;color:var(--muted)">' + hh(u.aberta_em) + ' até ' + hh(u.encerrada_em) + ' · ' + u.qtd + ' lançamento(s)</span></div><b style="font-size:17px">' + (S.est.motorista.vinculo === 'CLT' ? '' : brl(u.total)) + '</b></div>' : '') +
     '<div class="row2"><button class="opt col" style="min-height:96px;gap:6px" data-a="nav" data-t="producao">' + I.cal + '<b style="font-size:13px">MINHA PRODUÇÃO</b></button>' +
     '<button class="opt col" style="min-height:96px;gap:6px" data-a="nav" data-t="desempenho">' + I.graf + '<b style="font-size:13px">DESEMPENHO</b></button></div>' +
@@ -1783,12 +1959,56 @@ function tirarFoto(titulo, cb, opc) {
     // iPhone pede licença para ler o sensor; tem que ser no toque do botão
     try { if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function') DeviceMotionEvent.requestPermission().then(function (r) { if (r === 'granted') ouvirGravidade(); }).catch(function () { }); else ouvirGravidade(); } catch (e) { }
   }
+  abrirCamera(titulo, cb, opc, 0);
+}
+/**
+ * Abre a câmera dentro do app. Se ela não responder (pedido de permissão parado, câmera presa em outro app, permissão negada),
+ * não fica esperando calado: mostra a tela com o botão para usar a câmera do próprio celular.
+ */
+function abrirCamera(titulo, cb, opc, tentativa) {
   var md = navigator.mediaDevices;
-  if (md && md.getUserMedia) {
-    md.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
-      .then(function (stream) { abrirVisor(titulo, stream, cb, opc); })
-      .catch(function () { fotoPelaCameraDoSistema(cb, opc); });
-  } else fotoPelaCameraDoSistema(cb, opc);
+  if (!md || !md.getUserMedia) return fotoPelaCameraDoSistema(cb, opc);
+  var feito = false;
+  var espera = setTimeout(function () {
+    if (feito) return; feito = true;
+    registrarFalha('câmera', 'a câmera não respondeu em 12 s');
+    cameraFalhou(titulo, cb, opc, 'A câmera do app não respondeu.');
+  }, 12000);
+  md.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+    .then(function (stream) {
+      if (feito) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+      feito = true; clearTimeout(espera); abrirVisor(titulo, stream, cb, opc);
+    })
+    .catch(function (e) {
+      if (feito) return; feito = true; clearTimeout(espera);
+      var nome = (e && e.name) || '';
+      // câmera ainda presa da foto anterior: espera um pouco e tenta de novo uma vez
+      if (!tentativa && /NotReadable|TrackStart|Abort/i.test(nome)) return setTimeout(function () { abrirCamera(titulo, cb, opc, 1); }, 900);
+      registrarFalha('câmera', nome + ': ' + ((e && e.message) || ''));
+      cameraFalhou(titulo, cb, opc, /NotAllowed|Permission|Security/i.test(nome) ? 'O app está sem permissão para usar a câmera.' : 'A câmera do app não abriu.');
+    });
+}
+/** Tela quando a câmera do app falha: o toque no botão abre a câmera do celular (precisa ser um toque, senão o celular bloqueia). */
+function cameraFalhou(titulo, cb, opc, motivo) {
+  var velho = document.getElementById('visor'); if (velho) velho.remove();
+  var v = document.createElement('div'); v.id = 'visor'; v.className = 'rev';
+  var perm = /permiss/i.test(motivo);
+  v.innerHTML = '<div class="vt">' + I.camera.replace(/40/g, '22') + '<span style="flex:1">' + esc(titulo) + '</span></div>' +
+    '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center">' +
+    '<div style="width:64px;height:64px;border-radius:32px;background:#E8A33D;color:#3D2600;display:flex;align-items:center;justify-content:center">' + I.alerta + '</div>' +
+    '<b style="font-size:18px">' + esc(motivo) + '</b>' +
+    '<span style="font-size:14px;line-height:1.5;color:#D8E1E8">Toque em <b>USAR A CÂMERA DO CELULAR</b> para tirar a foto do painel pela câmera normal do telefone.' +
+    (perm ? '<br><br>Para a câmera do app voltar a funcionar, libere a <b>Câmera</b> nas permissões do app (Configurações do celular → Apps → Romaneio ou navegador → Permissões).' : '') + '</span></div>' +
+    '<div class="vb" style="flex-direction:column;gap:10px"><button class="btn lime" style="width:100%" data-v="sistema">' + I.camera.replace(/40/g, '20') + ' USAR A CÂMERA DO CELULAR</button>' +
+    '<div style="display:flex;gap:10px;width:100%"><button class="btn out sm" style="flex:1;color:#fff;border-color:#fff" data-v="cancelar">CANCELAR</button><button class="btn out sm" style="flex:1;color:#fff;border-color:#fff" data-v="denovo">TENTAR DE NOVO</button></div></div>';
+  document.body.appendChild(v);
+  falar('A câmera não abriu. Toque em usar a câmera do celular.');
+  v.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-v]'); if (!b) return;
+    v.remove();
+    if (b.dataset.v === 'sistema') return fotoPelaCameraDoSistema(cb, opc);
+    if (b.dataset.v === 'denovo') return abrirCamera(titulo, cb, opc, 0);
+  });
 }
 /** Gira uma foto (canvas ou dataURL) em múltiplos de 90° e devolve dataURL. */
 function girarImagem(origem, graus, cb) {
@@ -1799,7 +2019,7 @@ function girarImagem(origem, graus, cb) {
     cb(c.toDataURL('image/jpeg', FOTO_QUALIDADE), c.width, c.height);
   };
   if (origem.getContext) return fazer(origem, origem.width, origem.height);
-  var im = new Image(); im.onload = function () { fazer(im, im.width, im.height); }; im.src = origem;
+  var im = new Image(); im.onload = function () { fazer(im, im.width, im.height); }; im.onerror = function () { registrarFalha('foto', 'não consegui girar a foto'); toast('Não consegui abrir a foto. Tire de novo.', true); }; im.src = origem;
 }
 /** Depois de tirar a foto do painel: mostra como ficou, deixa girar e avisa se ficou em pé. */
 function revisarFotoHorizontal(url, w, h, cb, deNovo) {
@@ -1830,8 +2050,19 @@ function abrirVisor(titulo, stream, cb, opc) {
     '<div class="vb"><button class="btn out sm" style="width:110px;color:#fff;border-color:#fff" data-v="cancelar">CANCELAR</button><button class="disparo" aria-label="Tirar foto" data-v="foto"></button><span style="width:110px"></span></div>';
   document.body.appendChild(v);
   var video = v.querySelector('video'); video.srcObject = stream;
-  var timer = null;
-  var fechar = function () { if (timer) clearInterval(timer); stream.getTracks().forEach(function (t) { t.stop(); }); v.remove(); };
+  var timer = null, fechado = false, vigia = null;
+  var fechar = function () { fechado = true; if (timer) clearInterval(timer); if (vigia) clearTimeout(vigia); stream.getTracks().forEach(function (t) { t.stop(); }); v.remove(); };
+  // alguns celulares não começam a mostrar a imagem sozinhos: manda tocar o vídeo
+  var tocar = function () { try { var p = video.play(); if (p && p.catch) p.catch(function () { }); } catch (e) { } };
+  tocar(); video.addEventListener('loadedmetadata', tocar);
+  // câmera abriu mas não mostrou imagem (ou desligou no meio): não deixa o motorista preso no visor
+  var semImagem = function (porque) {
+    if (fechado) return;
+    registrarFalha('visor da câmera', porque);
+    fechar(); cameraFalhou(titulo, cb, opc, 'A câmera abriu, mas não mostrou a imagem.');
+  };
+  vigia = setTimeout(function () { if (!video.videoWidth) semImagem('sem imagem depois de 8 s'); }, 8000);
+  stream.getVideoTracks().forEach(function (t) { t.addEventListener('ended', function () { semImagem('a câmera desligou (outro app usou a câmera ou a tela bloqueou)'); }); });
   if (hz) {
     var vire = v.querySelector('#vire');
     timer = setInterval(function () { var p = posicaoCelular(); vire.classList.toggle('hidden', p !== 'pe'); v.classList.toggle('deitado', p !== 'pe'); }, 250);
@@ -1840,11 +2071,13 @@ function abrirVisor(titulo, stream, cb, opc) {
   v.addEventListener('click', function (e) {
     var b = e.target.closest('[data-v]'); if (!b) return;
     if (b.dataset.v === 'cancelar') return fechar();
-    if (!video.videoWidth) return;
+    if (!video.videoWidth) { tocar(); return toast('A câmera ainda está abrindo. Espere a imagem aparecer.'); }
     var pos = hz ? posicaoCelular() : 'pe';
     var r = Math.min(1, FOTO_MAX_PX / Math.max(video.videoWidth, video.videoHeight)), c = document.createElement('canvas');
-    c.width = Math.round(video.videoWidth * r); c.height = Math.round(video.videoHeight * r);
-    c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+    try {
+      c.width = Math.round(video.videoWidth * r); c.height = Math.round(video.videoHeight * r);
+      c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+    } catch (e) { registrarFalha('foto', 'não consegui capturar a imagem: ' + e.message); fechar(); return cameraFalhou(titulo, cb, opc, 'Não consegui tirar a foto.'); }
     fechar();
     if (!hz) return cb(c.toDataURL('image/jpeg', FOTO_QUALIDADE));
     // tela travada em pé, mas o celular deitado: a imagem vem em pé com o painel de lado; endireita
@@ -1857,7 +2090,8 @@ function fotoPelaCameraDoSistema(cb, opc) {
   var c = document.getElementById('camera'); c.value = '';
   c.onchange = function () {
     var f = c.files && c.files[0]; if (!f) return;
-    if (!f.lastModified || Date.now() - f.lastModified > 2 * 60 * 1000) { toast('Essa foto não é de agora. Tire a foto pela câmera, na hora.', true); return; }
+    // alguns celulares não informam a hora da foto (0): aceita; o servidor também confere a hora do envio
+    if (f.lastModified && Date.now() - f.lastModified > 5 * 60 * 1000) { registrarFalha('câmera do celular', 'foto com hora antiga (' + Math.round((Date.now() - f.lastModified) / 60000) + ' min)'); toast('Essa foto não é de agora. Tire a foto pela câmera, na hora.', true); return; }
     reduzirImagem(f, FOTO_MAX_PX, cb);
   };
   c.click();
@@ -1869,7 +2103,7 @@ function reduzirImagem(file, max, cb) {
     c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); cb(c.toDataURL('image/jpeg', FOTO_QUALIDADE));
   };
-  img.onerror = function () { toast('Não consegui abrir a foto.', true); };
+  img.onerror = function () { registrarFalha('foto', 'não consegui abrir a foto da câmera do celular'); toast('Não consegui abrir a foto. Tire de novo.', true); };
   img.src = url;
 }
 
@@ -1913,7 +2147,7 @@ TELAS.encerrar.depois = function () { if (S.est.exigeKm) atualizarBotoesKm(); };
 ACOES.encerrarDia = function () {
   if (!confirm('Encerrar o dia ' + dBr(S.est.operacao.data_operacional) + '?')) return;
   var K = S.K || {};
-  acao('encerrarOperacao', { km: K.km || '', km_foto_id: K.foto_id || '' }).then(function (est) { S.K = null; toast(est.offline ? 'Dia encerrado. Vai para o escritório quando a internet voltar.' : 'Dia encerrado e enviado!'); falar('Dia encerrado. Bom descanso.'); aplicarEstado(est); }).catch(falha);
+  acao('encerrarOperacao', { km: K.km || '', km_foto_id: K.foto_id || '' }).then(function (est) { S.K = null; toast(est.offline ? 'Dia encerrado. Vai para o escritório quando a internet voltar.' : 'Dia encerrado e enviado!'); falar('Dia encerrado. Bom descanso.'); aplicarEstado(est); }).catch(function (e) { registrarFalha('encerrar o dia', e.message); falha(e); });
 };
 
 /* ---------- Produção ---------- */
@@ -2090,13 +2324,14 @@ TELAS.avisos.depois = function () {
       }
       return '<div class="card"><b>' + esc(a.titulo) + '</b><div style="font-size:13px;color:var(--ink2)">' + esc(a.mensagem) + '</div></div>';
     }).join('');
-    if (lista.some(function (a) { return !a.lido; })) call('marcarAvisosLidos', {}, true).then(function () { if (S.est) S.est.avisosNaoLidos = 0; });
+    if (!S.ver && lista.some(function (a) { return !a.lido; })) call('marcarAvisosLidos', {}, true).then(function () { if (S.est) S.est.avisosNaoLidos = 0; });
   }).catch(falha);
 };
 
 /* ---------- Perfil ---------- */
 FALAS.perfil = 'Seu perfil. Aqui você muda a aparência, liga a leitura das telas em voz alta e sai do aplicativo.';
 TELAS.perfil = function () {
+  if (S.ver) return perfilVer();
   var m = S.est.motorista, tema = ls('rd_tema') || 'sistema', voz = ls('rd_voz') || 'botao', letra = ls('rd_letra') || 'normal';
   var opT = function (id, n, d, fundo) { return '<button class="opt col' + (tema === id ? ' on' : '') + '" style="min-height:96px;padding:8px 4px;gap:4px" data-a="tema" data-v="' + id + '"><span style="width:44px;height:30px;border-radius:6px;border:1px solid #9AA5AF;overflow:hidden;background:' + fundo + '"><span style="display:block;height:7px;background:#0B3D61;border-bottom:2px solid #B6C54C"></span></span><b style="font-size:12px">' + n + '</b><span style="font-size:10px;color:var(--muted)">' + d + '</span></button>'; };
   return '<div class="m-app">' + cab('PERFIL') + '<main class="m-body">' +
@@ -2108,6 +2343,7 @@ TELAS.perfil = function () {
     '<div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)"><b style="width:22px;text-align:center">Aa</b><span style="flex:1;font-weight:700">Letra grande</span><button class="switch' + (letra === 'grande' ? ' on' : '') + '" role="switch" aria-checked="' + (letra === 'grande') + '" data-a="letra"><span></span></button></div>' +
     '<button style="display:flex;align-items:center;gap:12px;padding:14px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font-weight:700;width:100%;text-align:left" data-a="meuEmail"><span style="width:22px;text-align:center;font-weight:800">@</span><span style="flex:1;display:flex;flex-direction:column;gap:2px">Meu e-mail<span style="font-size:12px;font-weight:600;color:' + (m.email ? 'var(--muted)">' + esc(m.email) : 'var(--warnText)">Cadastre para recuperar a senha') + '</span></span></button>' +
     (NO_GOOGLE || abertoPeloIcone() ? '' : '<button style="display:flex;align-items:center;gap:12px;padding:14px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font-weight:700;width:100%;text-align:left" data-a="' + (PEDIDO_INSTALAR ? 'instalarAgora' : 'comoInstalar') + '">' + I.baixar + ' Instalar o app no celular</button>') +
+    botoesDonoPerfil() +
     '<button style="display:flex;align-items:center;gap:12px;padding:14px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font-weight:700;width:100%;text-align:left" data-a="trocarPin">' + I.lapis + ' Trocar minha senha</button>' +
     '<button style="display:flex;align-items:center;gap:12px;padding:14px;border:0;background:transparent;color:var(--pin);font-weight:700;width:100%;text-align:left" data-a="nav" data-t="sair">' + I.voltar + ' Sair do app</button></section></main>' + tabs('perfil') + '</div>';
 };
@@ -3308,9 +3544,9 @@ ACOES.cCheia = function () { var c = S.G.conf; gerarRelatorio({ tipo: 'individua
 TELAS.gcad = function () {
   S.G.cadAba = S.G.cadAba || 'mot';
   var aba = function (t, n) { return '<button class="' + (S.G.cadAba === t ? 'on' : '') + '" data-a="cadAba" data-t="' + t + '">' + n + '</button>'; };
-  return gLayout('gcad', '<h1 class="g-h1">CADASTROS</h1><div class="g-tabs">' + aba('mot', 'Motoristas') + aba('vei', 'Veículos') + (master() ? aba('usu', 'Usuários da gestão') : '') + '</div><div id="cadBox"><div class="g-card">Carregando…</div></div>');
+  return gLayout('gcad', '<h1 class="g-h1">CADASTROS</h1><div class="g-tabs">' + aba('mot', 'Motoristas') + aba('vei', 'Veículos') + aba('don', 'Donos de caminhão') + (master() ? aba('usu', 'Usuários da gestão') : '') + '</div><div id="cadBox"><div class="g-card">Carregando…</div></div>');
 };
-TELAS.gcad.depois = function () { ({ mot: cadMotoristas, vei: cadVeiculos, usu: cadUsuarios })[S.G.cadAba](); };
+TELAS.gcad.depois = function () { ({ mot: cadMotoristas, vei: cadVeiculos, don: cadDonos, usu: cadUsuarios })[S.G.cadAba](); };
 ACOES.cadAba = function (d) { S.G.cadAba = d.t; render(); };
 /** Entra na aba: desenha na hora com o que já tem e atualiza a lista por trás. */
 function cadMotoristas() {
@@ -3438,6 +3674,7 @@ ACOES.usuAtivar = function (d) {
 
 function cadVeiculos() {
   gMotoristasCache().catch(function () { });
+  if (!S.G.donos) call('gDonos', {}, true).then(function (l) { S.G.donos = l; if (S.tela === 'gcad' && S.G.cadAba === 'vei' && S.G.edVei) { lerFormVei(); desenharVei(); } }).catch(function () { });
   if (S.G.veis) desenharVei();
   call('gVeiculos', {}, true).then(function (l) { S.G.veis = l; if (S.tela === 'gcad' && S.G.cadAba === 'vei') { lerFormVei(); desenharVei(); } }).catch(falha);
 }
@@ -3447,6 +3684,7 @@ function lerFormVei() {
   e.placa = document.getElementById('vPlaca').value; e.descricao = document.getElementById('vDesc').value;
   var fr = document.getElementById('vFrota'); if (fr) e.frota = fr.value;
   var dn = document.getElementById('vDono'); if (dn) e.motorista_id = dn.value;
+  var dc = document.getElementById('vDonoCam'); if (dc) e.dono_id = dc.value;
   e.ativo = document.getElementById('vAtivo').checked;
   S.G.edVei = e; return e;
 }
@@ -3463,7 +3701,8 @@ function desenharVei() {
     form = '<section class="g-card cad-form"><div class="cad-form-hd"><b style="font-size:16px">' + (ed ? 'Editar veículo ' + esc(e.placa_original) : 'Novo veículo') + '</b><button class="g-btn sm out" data-a="veiNovo" data-fechar="1">Fechar</button></div><div class="cad-grid">' +
       '<div class="g-f" style="grid-column:span 2"><span class="l">De quem é</span><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' + tb('CASA', 'Cavalo da casa', 'Mucuripe · exige foto do KM') + tb('PROPRIO', 'Agregado', 'cavalo próprio do motorista') + '</div></div>' +
       '<div class="g-f"><label for="vPlaca">Placa *</label><input id="vPlaca" class="g-in" style="text-transform:uppercase" maxlength="8" placeholder="ABC1D23" value="' + esc(e.placa || '') + '"></div>' +
-      (pr ? '<div class="g-f"><label for="vDonoQ">Agregado dono *</label><span id="vDonoBox">' + selMotorista('vDono', e.motorista_id) + '</span><span style="font-size:11px;color:#5B6773">Se ele ainda não for AGREGADO, passa a ser, com esta placa como cavalo próprio.</span></div>'
+      (pr ? '<div class="g-f"><label for="vDonoQ">Agregado que dirige *</label><span id="vDonoBox">' + selMotorista('vDono', e.motorista_id) + '</span><span style="font-size:11px;color:#5B6773">Se ele ainda não for AGREGADO, passa a ser, com esta placa como cavalo próprio.</span></div>' +
+          '<div class="g-f"><label for="vDonoCam">Dono do caminhão</label><select id="vDonoCam" class="g-in">' + opcoesDonoCam(e) + '</select><span style="font-size:11px;color:#5B6773">O dono acompanha o app de quem dirige (só ver) e assina o recibo. Dono de fora que não está na lista? <a href="#" data-a="irDonos">Cadastre em Donos de caminhão</a>.</span></div>'
           : '<div class="g-f"><label for="vFrota">Frota</label><input id="vFrota" class="g-in" placeholder="Ex.: CV 05" value="' + esc(e.frota || '') + '"></div>') +
       '<div class="g-f"><label for="vDesc">Descrição</label><input id="vDesc" class="g-in" placeholder="Ex.: Volvo VM 360" value="' + esc(e.descricao || '') + '"></div>' +
       '<label style="display:flex;gap:8px;align-items:center;font-size:13px;align-self:end;padding-bottom:10px"><input type="checkbox" id="vAtivo"' + (e.ativo !== false ? ' checked' : '') + '> Ativo (aparece para os motoristas)</label>' +
@@ -3472,12 +3711,12 @@ function desenharVei() {
   }
   var seg = '<div class="g-seg"><button class="' + (g === 'CASA' ? 'on' : '') + '" data-a="veiGrupo" data-v="CASA">Cavalos da casa (' + casa.length + ')</button><button class="' + (g === 'PROPRIO' ? 'on' : '') + '" data-a="veiGrupo" data-v="PROPRIO">Agregados (' + agr.length + ')</button></div>';
   var linhas = soDoFiltro('vei', l);
-  var cab = g === 'CASA' ? '<th>Placa</th><th>Frota</th><th>Descrição</th><th>Situação</th><th></th>' : '<th>Placa</th><th>Dono (agregado)</th><th>Descrição</th><th>Situação</th><th></th>';
+  var cab = g === 'CASA' ? '<th>Placa</th><th>Frota</th><th>Descrição</th><th>Situação</th><th></th>' : '<th>Placa</th><th>Agregado que dirige</th><th>Dono do caminhão</th><th>Descrição</th><th>Situação</th><th></th>';
   box.innerHTML = form + '<section class="g-tablebox"><div class="hd"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' + seg + segAtivos('vei', l) + '</div>' + (e ? '' : '<button class="g-btn" data-a="veiNovo">+ Novo veículo</button>') + '</div>' +
     '<div class="g-scroll"><table class="g"><thead><tr>' + cab + '</tr></thead><tbody>' +
-    (linhas.length ? '' : linhaVazia(5, 'vei')) +
+    (linhas.length ? '' : linhaVazia(g === 'CASA' ? 5 : 6, 'vei')) +
     linhas.map(function (v) {
-      return '<tr' + (e && e.placa_original === v.placa ? ' style="background:#F1F4D6"' : '') + '><td><b>' + esc(v.placa) + '</b></td><td>' + (g === 'CASA' ? esc(v.frota) : (v.dono ? esc(v.dono) : '<span style="color:#C2410C">sem dono</span>')) + '</td><td>' + esc(v.descricao) + '</td><td>' + (!v.ativo ? 'Inativo' : v.emUsoPor ? '<span class="g-chip" style="background:#E8F2FA;color:#145A90">EM USO · ' + esc(v.emUsoPor) + '</span>' : '<span class="g-chip st-OK">LIVRE</span>') + '</td>' +
+      return '<tr' + (e && e.placa_original === v.placa ? ' style="background:#F1F4D6"' : '') + '><td><b>' + esc(v.placa) + '</b></td><td>' + (g === 'CASA' ? esc(v.frota) : (v.dono ? esc(v.dono) : '<span style="color:#C2410C">sem agregado</span>')) + '</td>' + (g === 'CASA' ? '' : '<td>' + celulaDonoCam(v) + '</td>') + '<td>' + esc(v.descricao) + '</td><td>' + (!v.ativo ? 'Inativo' : v.emUsoPor ? '<span class="g-chip" style="background:#E8F2FA;color:#145A90">EM USO · ' + esc(v.emUsoPor) + '</span>' : '<span class="g-chip st-OK">LIVRE</span>') + '</td>' +
         '<td class="cad-acoes">' + (master() ? '<button class="g-btn sm out" data-a="veiEditar" data-p="' + esc(v.placa) + '">Editar</button> ' + (g === 'CASA' && v.ativo ? '<button class="g-btn sm out" data-a="veiVender" data-p="' + esc(v.placa) + '">Vendido p/ agregado</button> ' : '') + (v.ativo ? '<button class="g-btn sm out" style="border-color:#C2410C;color:#C2410C" data-a="cadAtivarVei" data-p="' + esc(v.placa) + '" data-on="0">Desativar</button>' : '<button class="g-btn sm lime" data-a="cadAtivarVei" data-p="' + esc(v.placa) + '" data-on="1">Reativar</button>') : '') + '</td></tr>';
     }).join('') + '</tbody></table></div></section>';
 }
@@ -3485,28 +3724,115 @@ ACOES.veiGrupo = function (d) { lerFormVei(); S.G.veiGrupo = d.v; desenharVei();
 ACOES.veiTipo = function (d) { var e = lerFormVei(); e.tipo = d.v; desenharVei(); };
 ACOES.veiVender = function (d) {
   var v = (S.G.veis || []).filter(function (x) { return x.placa === d.p; })[0]; if (!v) return;
-  S.G.edVei = { placa_original: v.placa, placa: v.placa, frota: v.frota, descricao: v.descricao, tipo: 'PROPRIO', tipoOriginal: v.tipo, ativo: v.ativo, motorista_id: '' };
+  S.G.edVei = { placa_original: v.placa, placa: v.placa, frota: v.frota, descricao: v.descricao, tipo: 'PROPRIO', tipoOriginal: v.tipo, ativo: v.ativo, motorista_id: '', dono_id: '' };
   desenharVei(); window.scrollTo(0, 0); var q = document.getElementById('vDonoQ'); if (q) q.focus();
 };
 ACOES.veiNovo = function (d) { S.G.edVei = d && d.fechar ? null : { tipo: S.G.veiGrupo === 'PROPRIO' ? 'PROPRIO' : 'CASA', ativo: true }; desenharVei(); };
 ACOES.veiEditar = function (d) {
   var v = (S.G.veis || []).filter(function (x) { return x.placa === d.p; })[0]; if (!v) return;
-  S.G.edVei = { placa_original: v.placa, placa: v.placa, frota: v.frota, descricao: v.descricao, tipo: v.tipo === 'PROPRIO' ? 'PROPRIO' : 'CASA', tipoOriginal: v.tipo, ativo: v.ativo, motorista_id: v.motorista_id || '' };
+  S.G.edVei = { placa_original: v.placa, placa: v.placa, frota: v.frota, descricao: v.descricao, tipo: v.tipo === 'PROPRIO' ? 'PROPRIO' : 'CASA', tipoOriginal: v.tipo, ativo: v.ativo, motorista_id: v.motorista_id || '', dono_id: v.dono_id || '' };
   desenharVei(); window.scrollTo(0, 0); document.getElementById('vPlaca').focus();
 };
 ACOES.cadSalvarVei = function () {
   var e = lerFormVei();
   if (e.tipo === 'PROPRIO' && !e.motorista_id) return toast('Escolha o agregado dono do cavalo.', true);
   if (e.tipoOriginal === 'PROPRIO' && e.tipo !== 'PROPRIO' && !confirm('Voltar ' + e.placa_original + ' para a frota da casa? O dono atual fica sem cavalo próprio e passa para AVULSO.')) return;
-  call('gSalvarVeiculo', { placa_original: e.placa_original, placa: e.placa, frota: e.frota, descricao: e.descricao, tipo: e.tipo, ativo: e.ativo, motorista_id: e.motorista_id })
-    .then(function (r) { S.G.veis = r.veiculos; S.G.edVei = null; S.G.veiGrupo = e.tipo === 'PROPRIO' ? 'PROPRIO' : 'CASA'; desenharVei(); if (r.aviso) S.G.mots = null; toast(r.aviso || 'Veículo salvo.'); }).catch(falha);
+  call('gSalvarVeiculo', { placa_original: e.placa_original, placa: e.placa, frota: e.frota, descricao: e.descricao, tipo: e.tipo, ativo: e.ativo, motorista_id: e.motorista_id, dono_id: e.tipo === 'PROPRIO' ? (e.dono_id || '') : '' })
+    .then(function (r) { S.G.veis = r.veiculos; S.G.edVei = null; S.G.donos = null; S.G.veiGrupo = e.tipo === 'PROPRIO' ? 'PROPRIO' : 'CASA'; desenharVei(); if (r.aviso) S.G.mots = null; toast(r.aviso || 'Veículo salvo.'); }).catch(falha);
 };
 ACOES.cadAtivarVei = function (d) {
   var v = (S.G.veis || []).filter(function (x) { return x.placa === d.p; })[0]; if (!v) return;
   if (d.on !== '1' && !confirm('Desativar o veículo ' + v.placa + '? Ele não vai mais aparecer para os motoristas.')) return;
-  call('gSalvarVeiculo', { placa_original: v.placa, placa: v.placa, frota: v.frota, descricao: v.descricao, tipo: v.tipo, ativo: d.on === '1', motorista_id: v.motorista_id })
+  call('gSalvarVeiculo', { placa_original: v.placa, placa: v.placa, frota: v.frota, descricao: v.descricao, tipo: v.tipo, ativo: d.on === '1', motorista_id: v.motorista_id, dono_id: v.dono_id || '' })
     .then(function (r) { S.G.veis = r.veiculos; lerFormVei(); desenharVei(); toast(d.on === '1' ? 'Veículo reativado.' : 'Veículo desativado.'); }).catch(falha);
 };
+/* ---------- Dono do caminhão (campo do veículo agregado) ---------- */
+function opcoesDonoCam(e) {
+  var sel = e.dono_id || '', o = function (v, t) { return '<option value="' + esc(v) + '"' + (v === sel ? ' selected' : '') + '>' + esc(t) + '</option>'; };
+  var mots = (S.G.mots || []).filter(function (m) { return (m.ativo !== false || m.id === sel) && m.id !== e.motorista_id; }).sort(function (a, b) { return a.nome < b.nome ? -1 : 1; });
+  var donos = (S.G.donos || []).filter(function (d) { return d.ativo || d.id === sel; });
+  var h = o('', 'O próprio agregado que dirige');
+  if (mots.length) h += '<optgroup label="Motorista da frota">' + mots.map(function (m) { return o(m.id, m.nome); }).join('') + '</optgroup>';
+  if (donos.length) h += '<optgroup label="Dono de fora (não é motorista)">' + donos.map(function (d) { return o(d.id, d.nome + (d.ativo ? '' : ' (desativado)')); }).join('') + '</optgroup>';
+  if (sel && !mots.some(function (m) { return m.id === sel; }) && !donos.some(function (d) { return d.id === sel; })) h += o(sel, 'Carregando…');
+  return h;
+}
+function celulaDonoCam(v) {
+  if (!v.dono_id) return '<span style="color:#5B6773">o próprio agregado</span>';
+  return esc(v.donoNome || '—') + ' <span class="g-chip" style="background:#EEF2F6;color:#3E4A55">' + (v.donoTipo === 'DONO' ? 'de fora' : 'motorista') + '</span>';
+}
+ACOES.irDonos = function () { lerFormVei(); S.G.cadAba = 'don'; S.G.edDono = { ativo: true }; render(); };
+
+/* ---------- Donos de caminhão (que não são motoristas da frota) ---------- */
+function cadDonos() {
+  if (S.G.donos) desenharDonos();
+  call('gDonos', {}, true).then(function (l) { S.G.donos = l; if (S.tela === 'gcad' && S.G.cadAba === 'don') { lerFormDono(); desenharDonos(); } }).catch(falha);
+}
+var CAMPOS_DONO_ = [['nome', 'Nome *', 'text'], ['cpf', 'CPF *', 'cpf'], ['telefone', 'Telefone (WhatsApp)', 'tel'], ['email', 'E-mail (para recuperar a senha)', 'email'], ['chave_pix', 'Chave PIX', 'text'], ['banco', 'Banco', 'text'], ['obs', 'Observação', 'text']];
+function lerFormDono() {
+  if (!document.getElementById('d_nome')) return S.G.edDono;
+  var e = S.G.edDono || {};
+  CAMPOS_DONO_.forEach(function (c) { e[c[0]] = document.getElementById('d_' + c[0]).value; });
+  S.G.edDono = e; return e;
+}
+function desenharDonos() {
+  var box = document.getElementById('cadBox'); if (!box) return;
+  var todos = S.G.donos || [], e = S.G.edDono, ed = !!(e && e.id);
+  var form = '';
+  if (e) {
+    form = '<section class="g-card cad-form"><div class="cad-form-hd"><b style="font-size:16px">' + (ed ? 'Editar dono ' + esc(e.nome) : 'Novo dono de caminhão') + '</b><button class="g-btn sm out" data-a="donoNovo" data-fechar="1">Fechar</button></div><div class="cad-grid">' +
+      CAMPOS_DONO_.map(function (c) {
+        return '<div class="g-f"><label for="d_' + c[0] + '">' + c[1] + '</label><input id="d_' + c[0] + '" class="g-in"' + (c[2] === 'cpf' ? ' inputmode="numeric" maxlength="14" placeholder="000.000.000-00" data-i="mascCpf"' : c[2] === 'email' ? ' type="email"' : c[2] === 'tel' ? ' inputmode="tel" placeholder="(92) 90000-0000"' : '') +
+          (c[0] === 'nome' ? ' style="text-transform:uppercase"' : '') + ' value="' + esc(e[c[0]] || '') + '"></div>';
+      }).join('') +
+      '</div><div style="display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap"><span style="font-size:12px;color:#5B6773;flex:1;min-width:220px">' + (ed ? '' : 'Ao cadastrar, o sistema cria uma <b>senha de 4 números</b> para ele entrar no app. Anote e passe para ele.') + '</span>' +
+      '<div style="display:flex;gap:8px"><button class="g-btn out" data-a="donoNovo" data-fechar="1">Cancelar</button><button class="g-btn" data-a="cadSalvarDono"' + (master() ? '' : ' disabled title="Só Master"') + '>' + (ed ? 'Salvar alterações' : 'Cadastrar dono') + '</button></div></div></section>';
+  }
+  var linhas = soDoFiltro('don', todos);
+  box.innerHTML = form +
+    '<div class="g-card" style="font-size:13px;color:#3E4A55;line-height:1.45">Aqui ficam os donos de caminhão que <b>não são motoristas da frota</b>. Ele entra no app com <b>CPF + senha de 4 números</b> para acompanhar os motoristas do caminhão dele (só ver, sem lançar nada) e assinar os recibos. ' +
+    'Para ligar o dono ao caminhão, edite o veículo em <b>Veículos › Agregados</b> e escolha em <b>Dono do caminhão</b>. Quando o dono é motorista da frota, não precisa cadastrar aqui: escolha ele direto no veículo.</div>' +
+    '<section class="g-tablebox"><div class="hd"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>Donos de caminhão (' + todos.length + ')</b>' + segAtivos('don', todos) + '</div>' + (e ? '' : '<button class="g-btn" data-a="donoNovo">+ Novo dono</button>') + '</div>' +
+    '<div class="g-scroll"><table class="g"><thead><tr><th>Nome</th><th>CPF</th><th>Telefone</th><th>Caminhões</th><th>Motoristas que dirigem</th><th></th></tr></thead><tbody>' +
+    (linhas.length ? '' : linhaVazia(6, 'don')) +
+    linhas.map(function (d) {
+      return '<tr' + (e && e.id === d.id ? ' style="background:#F1F4D6"' : '') + '><td><b>' + esc(d.nome) + '</b></td><td>' + esc(d.cpf) + '</td><td>' + esc(d.telefone || '—') + '</td><td>' + (d.caminhoes.length ? d.caminhoes.map(function (p) { return '<span class="g-chip" style="background:#EEF2F6;color:#3E4A55">' + esc(p) + '</span>'; }).join(' ') : '<span style="color:#C2410C">nenhum ligado</span>') + '</td>' +
+        '<td>' + (d.motoristas.length ? esc(d.motoristas.join(', ')) : '<span style="color:#5B6773">—</span>') + '</td><td class="cad-acoes">' +
+        (master() ? '<button class="g-btn sm out" data-a="donoEditar" data-id="' + esc(d.id) + '">Editar</button> <button class="g-btn sm out" data-a="donoPin" data-id="' + esc(d.id) + '">Nova senha</button> ' +
+          (d.ativo ? '<button class="g-btn sm out" style="border-color:#C2410C;color:#C2410C" data-a="cadAtivarDono" data-id="' + esc(d.id) + '" data-on="0">Desativar</button>' : '<button class="g-btn sm lime" data-a="cadAtivarDono" data-id="' + esc(d.id) + '" data-on="1">Reativar</button>') : '') + '</td></tr>';
+    }).join('') + '</tbody></table></div></section>';
+}
+function mostrarPinDono(nome, pin) {
+  abrirModal('<b style="font-size:17px">Senha de acesso de ' + esc(nome) + '</b><div style="font-size:40px;font-weight:800;letter-spacing:12px;text-align:center;padding:8px 0">' + esc(pin) + '</div>' +
+    '<span style="font-size:13px;color:#3E4A55">Anote e passe para ele. Ele entra no app do motorista com o <b>CPF</b> e esta <b>senha</b>, e pode trocar a senha depois. Ela não aparece de novo.</span><button class="g-btn" data-a="fecharModal">JÁ ANOTEI</button>');
+}
+ACOES.donoNovo = function (d) { S.G.edDono = d && d.fechar ? null : { ativo: true }; desenharDonos(); };
+ACOES.donoEditar = function (d) {
+  var x = (S.G.donos || []).filter(function (y) { return y.id === d.id; })[0]; if (!x) return;
+  S.G.edDono = { id: x.id, nome: x.nome, cpf: x.cpf, telefone: x.telefone, email: x.email, chave_pix: x.chave_pix, banco: x.banco, obs: x.obs, ativo: x.ativo };
+  desenharDonos(); window.scrollTo(0, 0); document.getElementById('d_nome').focus();
+};
+ACOES.cadSalvarDono = function () {
+  var e = lerFormDono();
+  if (!String(e.nome || '').trim()) return toast('Informe o nome do dono.', true);
+  if (String(e.cpf || '').replace(/\D/g, '').length !== 11) return toast('O CPF precisa ter 11 números.', true);
+  call('gSalvarDono', e).then(function (r) {
+    var nome = String(e.nome).toUpperCase().trim();
+    S.G.edDono = null; S.G.donos = null; cadDonos();
+    if (r && r.pin) mostrarPinDono(nome, r.pin); else toast('Dono salvo.');
+  }).catch(falha);
+};
+ACOES.donoPin = function (d) {
+  var x = (S.G.donos || []).filter(function (y) { return y.id === d.id; })[0]; if (!x) return;
+  if (!confirm('Criar uma senha nova para ' + x.nome + '? A senha antiga deixa de valer.')) return;
+  call('gResetarPinDono', { id: x.id }).then(function (r) { mostrarPinDono(x.nome, r.pin); }).catch(falha);
+};
+ACOES.cadAtivarDono = function (d) {
+  var x = (S.G.donos || []).filter(function (y) { return y.id === d.id; })[0]; if (!x) return;
+  if (d.on !== '1' && !confirm('Desativar ' + x.nome + '? Ele não entra mais no app e quem assina o recibo volta a ser o próprio motorista.')) return;
+  call('gAtivarDono', { id: x.id, ativo: d.on === '1' }).then(function () { S.G.donos = null; cadDonos(); toast(d.on === '1' ? 'Dono reativado.' : 'Dono desativado.'); }).catch(falha);
+};
+
 function cadUsuarios() {
   if (S.G.usus) desenharUsu(S.G.usus);
   call('gUsuarios', {}, true).then(function (l) { S.G.usus = l; var u = document.getElementById('uUser'); if (S.tela === 'gcad' && S.G.cadAba === 'usu' && (!u || !u.value)) desenharUsu(l); }).catch(falha);
@@ -4222,13 +4548,13 @@ ACOES.exValidar = function (d, el) {
 };
 
 /* ---------- Log de alterações (só Master) ---------- */
-var LOG_TIPO = { EXCLUSAO: ['Exclusão', '#FDE3DA', '#9A3412'], INCLUSAO: ['Inclusão', '#E3F0FA', '#145A90'], ALTERACAO: ['Alteração', '#FFF1D6', '#8A5300'] };
+var LOG_TIPO = { ERRO: ['Falha no app', '#FDE8E8', '#B42318'], EXCLUSAO: ['Exclusão', '#FDE3DA', '#9A3412'], INCLUSAO: ['Inclusão', '#E3F0FA', '#145A90'], ALTERACAO: ['Alteração', '#FFF1D6', '#8A5300'] };
 TELAS.glog = function () {
   var F = S.G.logF || (S.G.logF = { de: (function () { var d = new Date(); d.setDate(d.getDate() - 30); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); })(), ate: hojeIso(), tipo: '', acesso: '', texto: '' });
   var op = function (v, t, sel) { return '<option value="' + v + '"' + (v === sel ? ' selected' : '') + '>' + t + '</option>'; };
   return gLayout('glog', '<div><h1 class="g-h1">LOG DE ALTERAÇÕES</h1><div class="g-sub">Tudo o que foi apagado (com os dados apagados) e quem fez cada alteração: usuário da gestão ou motorista.</div></div>' +
     '<section class="g-card g-grid"><div class="g-f"><label for="lgDe">De</label><input id="lgDe" type="date" class="g-in" value="' + F.de + '"></div><div class="g-f"><label for="lgAte">Até</label><input id="lgAte" type="date" class="g-in" value="' + F.ate + '"></div>' +
-    '<div class="g-f"><label for="lgTipo">Tipo</label><select id="lgTipo" class="g-in">' + op('', 'Todos', F.tipo) + op('EXCLUSAO', 'Exclusões', F.tipo) + op('INCLUSAO', 'Inclusões', F.tipo) + op('ALTERACAO', 'Alterações', F.tipo) + '</select></div>' +
+    '<div class="g-f"><label for="lgTipo">Tipo</label><select id="lgTipo" class="g-in">' + op('', 'Todos', F.tipo) + op('EXCLUSAO', 'Exclusões', F.tipo) + op('INCLUSAO', 'Inclusões', F.tipo) + op('ALTERACAO', 'Alterações', F.tipo) + op('ERRO', 'Falhas no app', F.tipo) + '</select></div>' +
     '<div class="g-f"><label for="lgAc">Acesso</label><select id="lgAc" class="g-in">' + op('', 'Todos', F.acesso) + op('GESTÃO', 'Gestão', F.acesso) + op('MOTORISTA', 'Motorista', F.acesso) + '</select></div>' +
     '<div class="g-f wide"><label for="lgTx">Buscar (nome, usuário, contêiner…)</label><input id="lgTx" class="g-in" value="' + esc(F.texto) + '"></div><div><button class="g-btn" data-a="logBuscar">Buscar</button></div></section>' +
     '<div id="lgRes"><div class="g-card" style="text-align:center;color:#5B6773">Carregando…</div></div>');
@@ -4384,10 +4710,16 @@ if (window.matchMedia) { try { window.matchMedia('(prefers-color-scheme: dark)')
 (function iniciar() {
   var gestao = location.hash === '#gestao' || ls('rd_tipo') === 'GESTAO';
   if (!S.token) return ir(gestao ? 'glogin' : 'login');
+  S.ver = gestao ? null : jsonLs('rd_ver');
+  // estava acompanhando alguém e abriu sem internet: volta para o próprio app (que funciona sem internet)
+  if (S.ver && navigator.onLine === false && ls('rd_base') && jsonLs('rd_est')) { S.ver = null; ls('rd_ver', null); S.token = ls('rd_base'); ls('rd_token', S.token); }
   // motorista sem internet: abre com o que está guardado no celular
-  if (!gestao && OFF.ativo && jsonLs('rd_est')) { S.est = jsonLs('rd_est'); S.est.hoje = hojeIso(); contarFila(); ir('hoje'); }
+  if (!gestao && !S.ver && ls('rd_tipo') !== 'DONO' && OFF.ativo && jsonLs('rd_est')) { S.est = jsonLs('rd_est'); S.est.hoje = hojeIso(); contarFila(); ir('hoje'); }
   call('quemSou').then(function (r) {
-    if (r.tipo === 'GESTAO') { S.G.user = r; ir(telaInicialG()); gPreCarregar(); } else carregarEstado(S.est ? S.tela : undefined);
+    if (r.tipo === 'GESTAO') { S.G.user = r; ir(telaInicialG()); gPreCarregar(); }
+    else if (r.tipo === 'DONO') { S.ver = null; ls('rd_ver', null); ir('escolha'); }
+    else if (r.tipo === 'ACOMPANHA') { if (!S.ver) { S.ver = { nome: r.nome }; jsonLs('rd_ver', S.ver); } carregarEstado(); }
+    else { if (S.ver) { S.ver = null; ls('rd_ver', null); } carregarEstado(S.est ? S.tela : undefined); }
   }).catch(function (e) { if (e.rede && S.est) return; ir(gestao ? 'glogin' : 'login'); });
 })();
 </script>
