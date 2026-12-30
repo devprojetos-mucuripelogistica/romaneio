@@ -544,9 +544,12 @@ function transporte(nome, token, args) {
     return enviarPost(nome, token, args);
   });
 }
-var APP_VERSAO = '30.12-b';
+var APP_VERSAO = '30.12-c';
 /** Novidades de cada versão: aparecem uma vez, na primeira abertura depois da atualização. */
 var NOVIDADES = [
+  { v: '30.12-c', motorista: [], gestao: [
+      ['Documentos para o dono do caminhão', 'Quando o caminhão é de outra pessoa, o Drive Control mostra o nome e o contato do dono. O WhatsApp, o aviso no app, a assinatura, o boleto e a cópia por e-mail vão para ele.', { drive: true }]
+    ] },
   { v: '30.12-b', motorista: [], gestao: [
       ['Aviso de assinatura no app do motorista', 'Quando o motorista abre o app e tem um documento enviado para assinar, o aviso aparece na tela. Um toque leva direto para a página de assinatura.', { drive: true }]
     ] },
@@ -1312,7 +1315,7 @@ function avisoAssinar() {
   var docs = (S.recDocs || []).slice(0, 4), resto = S.recPend - docs.length;
   abrirModal('<div style="display:flex;align-items:center;gap:12px"><div class="ico-sq" style="width:48px;height:48px;background:#FFF6E6;color:#8A5300;border-radius:12px;flex:none">' + I.lapis + '</div><b style="font-size:19px;line-height:1.25">' + (S.recPend === 1 ? 'Você tem um documento para assinar' : 'Você tem ' + S.recPend + ' documentos para assinar') + '</b></div>' +
     docs.map(function (d) {
-      return '<button class="ass-doc" data-a="recibos" data-doc="' + esc(d.id) + '"><span style="flex:1"><b>Fechamento da ' + esc(String(d.periodo || '').toLowerCase()) + '</b>' + (d.motorista ? '<span>Motorista do seu caminhão: ' + esc(d.motorista) + '</span>' : '') + '<span>Toque aqui para conferir e assinar</span></span>' + I.seta + '</button>';
+      return '<button class="ass-doc" data-a="recibos" data-doc="' + esc(d.id) + '"><span style="flex:1"><b>Fechamento da ' + esc(String(d.periodo || '').toLowerCase()) + '</b>' + (d.motorista ? '<span>Motorista do seu caminhão: ' + esc(d.motorista) + '</span>' : S.recPend > 1 ? '<span>Sua produção</span>' : '') + '<span>Toque aqui para conferir e assinar</span></span>' + I.seta + '</button>';
     }).join('') +
     (resto > 0 ? '<button class="btn out" data-a="recibos">VER TODOS</button>' : '') +
     '<button class="btn out sm" data-a="fecharModal">AGORA NÃO</button>');
@@ -1324,6 +1327,7 @@ function pegarRecibosPendentes(fresco) {
   call('recibosPendentes', fresco ? { fresco: true } : {}, true).then(function (r) {
     if (S.token !== dono || S.ver) return;   // saiu ou trocou de pessoa enquanto a resposta vinha
     var antes = S.recPend || 0; S.recPend = r && r.n || 0; S.recDocs = r && r.docs || [];
+    if (fresco && S.recPend && S.recPend < antes) S._avisoEm = 0;   // assinou um e ainda falta outro
     if (antes !== S.recPend && ['hoje', 'perfil', 'escolha'].indexOf(S.tela) >= 0 && !document.querySelector('.modal')) render();
     avisoAssinar();
   }).catch(function () { });
