@@ -254,6 +254,17 @@ table.g tr.sobra td{background:#FDF0EA}
 .esc-op.forte{background:#0B3D61;color:#fff;border-color:#0B3D61}
 .esc-op .t{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}.esc-op .t b{font-size:16px}.esc-op .t span{font-size:12px;opacity:.8}
 .rec-aviso{display:flex;align-items:center;gap:10px;width:100%;text-align:left;font-family:inherit;border:1.5px solid #E8A33D;background:#FFF6E6;color:#5C3B00;border-radius:12px;padding:12px 14px;font-size:14px}
+.tabs .tab-ic{position:relative;display:inline-flex;overflow:visible}
+.tabs .tab-ic .bdg{position:absolute;top:-7px;left:13px;min-width:17px;height:17px;padding:0 4px;font-size:10px;font-style:normal;letter-spacing:0}
+@media (max-width: 600px){.tabs.seis button{font-size:9.6px;letter-spacing:-.2px;text-transform:none}}
+@media (max-width: 370px){.tabs.seis button{font-size:9.4px;letter-spacing:-.2px}}
+.doc-tit{font-size:12px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:var(--ink2);margin-top:4px}
+.doc{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font-family:inherit;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:14px}
+button.doc{cursor:pointer}
+.doc.falta{border-color:#E8A33D}
+.doc.tranc{border-style:dashed}
+.doc .t{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:5px;font-size:13px;line-height:1.4;color:var(--ink2)}
+.doc .t b{font-size:15.5px;color:var(--ink)}
 .ass-doc{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font-family:inherit;border:0;background:var(--primary);color:var(--onprimary);border-radius:14px;padding:16px;font-size:16px;line-height:1.35;cursor:pointer}
 .ass-doc span span{display:block;font-size:14px;opacity:.9;margin-top:3px}
 .ass-doc:active{opacity:.85}
@@ -544,9 +555,12 @@ function transporte(nome, token, args) {
     return enviarPost(nome, token, args);
   });
 }
-var APP_VERSAO = '30.12-c';
+var APP_VERSAO = '30.12-d';
 /** Novidades de cada versão: aparecem uma vez, na primeira abertura depois da atualização. */
 var NOVIDADES = [
+  { v: '30.12-d', motorista: [
+      ['Nova aba Documentos', 'Em "Documentos" você vê os fechamentos que falta assinar e os que já assinou. Se o caminhão é de outra pessoa, o documento aparece trancado: quem abre e assina é o dono.']
+    ], gestao: [] },
   { v: '30.12-c', motorista: [], gestao: [
       ['Documentos para o dono do caminhão', 'Quando o caminhão é de outra pessoa, o Drive Control mostra o nome e o contato do dono. O WhatsApp, o aviso no app, a assinatura, o boleto e a cópia por e-mail vão para ele.', { drive: true }]
     ] },
@@ -1198,8 +1212,9 @@ function cab(titulo, opts) {
 function lancaAbast() { var m = S.est && S.est.motorista; return !!(m && m.vinculo === 'AGREGADO' && m.placa_propria); }
 function tabs(on) {
   var b = function (t, ic, n) { return '<button class="' + (on === t ? 'on' : '') + '" data-a="nav" data-t="' + t + '">' + ic + '<span>' + n + '</span></button>'; };
-  var comb = lancaAbast();
-  return '<nav class="tabs"' + (comb ? '' : ' style="grid-template-columns:repeat(4,minmax(0,1fr))"') + '>' + b('hoje', I.casa, 'Hoje') + b('producao', I.cal, 'Produção') + (comb ? b('combustivel', I.bomba, 'Combustível') : '') + b('desempenho', I.graf, 'Desempenho') + b('perfil', I.user, 'Perfil') + '</nav>';
+  var comb = lancaAbast(), docs = !S.ver && !!(S.est && S.est.recibos), n = 4 + (comb ? 1 : 0) + (docs ? 1 : 0);
+  return '<nav class="tabs' + (n > 5 ? ' seis' : '') + '" style="grid-template-columns:' + (n > 5 ? '.72fr 1fr 1.14fr 1.2fr 1.2fr .72fr' : 'repeat(' + n + ',minmax(0,1fr))') + '">' + b('hoje', I.casa, 'Hoje') + b('producao', I.cal, 'Produção') + (comb ? b('combustivel', I.bomba, 'Combustível') : '') + b('desempenho', I.graf, 'Desempenho') +
+    (docs ? b('documentos', '<span class="tab-ic">' + I.conferir.replace('width="16" height="16"', 'width="22" height="22"') + (S.recPend ? '<i class="bdg">' + S.recPend + '</i>' : '') + '</span>', 'Documentos') : '') + b('perfil', I.user, 'Perfil') + '</nav>';
 }
 ACOES.nav = function (d) {
   if (d.t === 'abrir' && S.tela === 'hoje') { S.modoFolha = null; S.K = null; }
@@ -1301,7 +1316,7 @@ function faixaVer() {
 function avisoRecibos() {
   var corpo = document.querySelector('.m-app .m-body'); if (!corpo || document.getElementById('recAviso')) return;
   var um = S.recPend === 1 && (S.recDocs || [])[0];
-  var b = document.createElement('button'); b.id = 'recAviso'; b.className = 'rec-aviso'; b.setAttribute('data-a', 'recibos'); if (um) b.setAttribute('data-doc', um.id);
+  var b = document.createElement('button'); b.id = 'recAviso'; b.className = 'rec-aviso'; b.setAttribute('data-a', um ? 'recibos' : 'verDocs'); if (um) b.setAttribute('data-doc', um.id);
   b.innerHTML = I.alerta + '<span style="flex:1"><b>' + S.recPend + (S.recPend === 1 ? ' documento espera' : ' documentos esperam') + ' a sua assinatura.</b> Toque para conferir e assinar.</span><b>›</b>';
   corpo.insertAdjacentElement('afterbegin', b);
 }
@@ -1317,7 +1332,7 @@ function avisoAssinar() {
     docs.map(function (d) {
       return '<button class="ass-doc" data-a="recibos" data-doc="' + esc(d.id) + '"><span style="flex:1"><b>Fechamento da ' + esc(String(d.periodo || '').toLowerCase()) + '</b>' + (d.motorista ? '<span>Motorista do seu caminhão: ' + esc(d.motorista) + '</span>' : S.recPend > 1 ? '<span>Sua produção</span>' : '') + '<span>Toque aqui para conferir e assinar</span></span>' + I.seta + '</button>';
     }).join('') +
-    (resto > 0 ? '<button class="btn out" data-a="recibos">VER TODOS</button>' : '') +
+    (resto > 0 ? '<button class="btn out" data-a="verDocs">VER TODOS</button>' : '') +
     '<button class="btn out sm" data-a="fecharModal">AGORA NÃO</button>');
 }
 function pegarRecibosPendentes(fresco) {
@@ -1329,6 +1344,7 @@ function pegarRecibosPendentes(fresco) {
     var antes = S.recPend || 0; S.recPend = r && r.n || 0; S.recDocs = r && r.docs || [];
     if (fresco && S.recPend && S.recPend < antes) S._avisoEm = 0;   // assinou um e ainda falta outro
     if (antes !== S.recPend && ['hoje', 'perfil', 'escolha'].indexOf(S.tela) >= 0 && !document.querySelector('.modal')) render();
+    if (S.tela === 'documentos' && (fresco || antes !== S.recPend)) TELAS.documentos.depois();   // voltou da assinatura: atualiza a lista
     avisoAssinar();
   }).catch(function () { });
 }
@@ -1393,7 +1409,7 @@ TELAS.escolha = function () {
     return '<button class="esc-op" data-a="escVer" data-id="' + esc(x.id) + '">' + I.caminhao + '<span class="t"><b>' + esc(x.nome) + '</b><span><span class="plate" style="font-size:12px">' + esc(x.placa) + '</span>' + (x.descricao ? ' · ' + esc(x.descricao) : '') + '</span></span><span class="chip blue">SÓ VER</span></button>';
   }).join('') || '<div class="empty">Nenhum motorista ligado ao seu caminhão agora.</div>';
   h += '<div class="info">' + I.info + '<span>Acompanhando um motorista você vê a produção e os lançamentos dele, mas <b>não lança nem muda nada</b>.</span></div>';
-  if (d.recibos) h += '<button class="esc-op" data-a="recibos">' + I.conferir + '<span class="t"><b>MEUS RECIBOS</b><span>conferir e assinar os recibos da quinzena</span></span>' + (S.recPend ? '<span class="bdg">' + S.recPend + '</span>' : I.seta) + '</button>';
+  if (d.recibos) h += '<button class="esc-op" data-a="verDocs">' + I.conferir + '<span class="t"><b>DOCUMENTOS</b><span>os que falta assinar e os já assinados</span></span>' + (S.recPend ? '<span class="bdg">' + S.recPend + '</span>' : I.seta) + '</button>';
   if (d.tipo === 'DONO') h += '<button class="btn out sm" data-a="trocarPinDono">' + I.lapis + ' TROCAR MINHA SENHA</button>';
   h += '<button class="btn out sm" data-a="nav" data-t="sair">' + I.voltar + ' SAIR DO APP</button>';
   return '<div class="m-app">' + cab('BEM-VINDO') + '<main class="m-body">' + h + '<div style="text-align:center;font-size:10px;color:var(--muted);opacity:.7">versão ' + APP_VERSAO + '</div></main></div>';
@@ -1411,7 +1427,7 @@ function perfilVer() {
 function botoesDonoPerfil() {
   var e = S.est || {}, h = '', li = 'display:flex;align-items:center;gap:12px;padding:14px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font-weight:700;width:100%;text-align:left';
   if (e.meusMotoristas > 0) h += '<button style="' + li + '" data-a="irEscolha">' + I.caminhao + '<span style="flex:1;display:flex;flex-direction:column;gap:2px">Acompanhar meus motoristas<span style="font-size:12px;font-weight:400;color:var(--muted)">' + e.meusMotoristas + ' motorista(s) no seu caminhão · só ver</span></span></button>';
-  if (e.recibos) h += '<button style="' + li + '" data-a="recibos">' + I.conferir + '<span style="flex:1;display:flex;flex-direction:column;gap:2px">Meus recibos<span style="font-size:12px;font-weight:400;color:var(--muted)">conferir e assinar os recibos da quinzena</span></span>' + (S.recPend ? '<span class="bdg">' + S.recPend + '</span>' : '') + '</button>';
+  if (e.recibos) h += '<button style="' + li + '" data-a="verDocs">' + I.conferir + '<span style="flex:1;display:flex;flex-direction:column;gap:2px">Documentos<span style="font-size:12px;font-weight:400;color:var(--muted)">os que falta assinar e os já assinados</span></span>' + (S.recPend ? '<span class="bdg">' + S.recPend + '</span>' : '') + '</button>';
   return h;
 }
 
@@ -2372,6 +2388,49 @@ TELAS.avisos.depois = function () {
     if (!S.ver && lista.some(function (a) { return !a.lido; })) call('marcarAvisosLidos', {}, true).then(function () { if (S.est) S.est.avisosNaoLidos = 0; });
   }).catch(falha);
 };
+
+/* ---------- Documentos ---------- */
+var CADEADO = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+FALAS.documentos = 'Seus documentos. Em cima ficam os que falta assinar, embaixo os que você já assinou. Toque em um documento para abrir. Documento com cadeado só o dono do caminhão abre.';
+TELAS.documentos = function () {
+  var meu = S.est && S.est.motorista;
+  return '<div class="m-app">' + cab('DOCUMENTOS', meu ? {} : { voltar: 'escolha' }) + '<main class="m-body" id="docs"><div class="empty">Carregando…</div></main>' + (meu ? tabs('documentos') : '') + '</div>';
+};
+TELAS.documentos.depois = function () {
+  var dono = S.token;
+  callLeitura('documentos', {}).then(function (r) {
+    var el = document.getElementById('docs'); if (!el || S.token !== dono) return;
+    var docs = r.docs || [], falta = docs.filter(function (d) { return d.situacao === 'ASSINAR'; });
+    S.recPend = falta.length; S.recDocs = falta;
+    var nav = document.querySelector('.m-app > .tabs'); if (nav) nav.outerHTML = tabs('documentos');
+    el.innerHTML = htmlDocumentos(docs);
+  }).catch(function (e) {
+    var el = document.getElementById('docs'); if (!el || S.token !== dono) return;
+    if (e.message === 'SESSAO') return falha(e);
+    el.innerHTML = '<div class="empty">' + esc(e.message) + '</div><button class="btn out sm" data-a="verDocs">TENTAR DE NOVO</button>';
+  });
+};
+function htmlDocumentos(docs) {
+  if (!docs.length) return '<div class="empty">Nenhum documento por enquanto. Quando o financeiro enviar, ele aparece aqui.</div>';
+  var varios = docs.some(function (d) { return d.motorista; });
+  var item = function (d) {
+    var selo = d.situacao === 'ASSINADO' ? '<span class="chip lime">ASSINADO' + (d.trancado ? ' PELO DONO' : d.assinadoEm ? ' EM ' + esc(String(d.assinadoEm).slice(0, 10)) : '') + '</span>'
+      : d.situacao === 'ASSINAR' ? '<span class="chip pend">FALTA ASSINAR</span>'
+      : d.situacao === 'CONTESTADO' ? '<span class="chip blue">VOCÊ CONTESTOU · AGUARDE O FINANCEIRO</span>'
+      : d.situacao === 'FALTA_DONO' ? '<span class="chip gray">AGUARDANDO O DONO ASSINAR</span>' : '<span class="chip gray">QUINZENA FECHADA SEM ASSINATURA</span>';
+    var tit = '<b>Fechamento da ' + esc(String(d.periodo || '').toLowerCase()) + '</b>';
+    if (d.trancado) return '<button class="doc tranc" data-a="docTrancado" data-dono="' + esc(d.dono) + '">' + CADEADO + '<span class="t">' + tit + '<span>Só o dono do caminhão abre e assina: <strong>' + esc(d.dono) + '</strong></span>' + selo + '</span></button>';
+    return '<button class="doc' + (d.situacao === 'ASSINAR' ? ' falta' : '') + '" data-a="recibos" data-doc="' + esc(d.id) + '">' + I.conferir.replace('width="16" height="16"', 'width="22" height="22"') + '<span class="t">' + tit +
+      (d.motorista ? '<span>Motorista do seu caminhão: <strong>' + esc(d.motorista) + '</strong></span>' : varios ? '<span>Sua produção</span>' : '') + '<span>' + (d.valor < 0 ? 'Saldo devedor: ' + brl(-d.valor) : 'Valor: ' + brl(d.valor)) + '</span>' + selo + '</span>' + I.seta + '</button>';
+  };
+  var grupo = function (nome, l) { return l.length ? '<div class="doc-tit">' + nome + ' (' + l.length + ')</div>' + l.map(item).join('') : ''; };
+  var sit = function (s) { return docs.filter(function (d) { return !d.trancado && s.indexOf(d.situacao) >= 0; }); };
+  var falta = sit(['ASSINAR']);
+  return grupo('Falta assinar', falta) + (!falta.length && docs.some(function (d) { return !d.trancado; }) ? '<div class="info">' + I.info + '<span>Nenhum documento esperando a sua assinatura.</span></div>' : '') +
+    grupo('Em conferência', sit(['CONTESTADO'])) + grupo('Assinados', sit(['ASSINADO'])) + grupo('Quinzenas fechadas', sit(['FECHADA'])) + grupo('Do dono do caminhão', docs.filter(function (d) { return d.trancado; }));
+}
+ACOES.docTrancado = function (d) { toast('Documento trancado. Quem abre e assina é o dono do caminhão: ' + d.dono + '.', true); };
+ACOES.verDocs = function () { fecharModal(); ir('documentos'); };
 
 /* ---------- Perfil ---------- */
 FALAS.perfil = 'Seu perfil. Aqui você muda a aparência, liga a leitura das telas em voz alta e sai do aplicativo.';
