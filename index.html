@@ -254,6 +254,9 @@ table.g tr.sobra td{background:#FDF0EA}
 .esc-op.forte{background:#0B3D61;color:#fff;border-color:#0B3D61}
 .esc-op .t{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}.esc-op .t b{font-size:16px}.esc-op .t span{font-size:12px;opacity:.8}
 .rec-aviso{display:flex;align-items:center;gap:10px;width:100%;text-align:left;font-family:inherit;border:1.5px solid #E8A33D;background:#FFF6E6;color:#5C3B00;border-radius:12px;padding:12px 14px;font-size:14px}
+.ass-doc{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font-family:inherit;border:0;background:var(--primary);color:var(--onprimary);border-radius:14px;padding:16px;font-size:16px;line-height:1.35;cursor:pointer}
+.ass-doc span span{display:block;font-size:14px;opacity:.9;margin-top:3px}
+.ass-doc:active{opacity:.85}
 [data-tema="escuro"] .rec-aviso{background:#3A2A10;color:#FFE2B0}
 .bdg{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#D64545;color:#fff;font-size:11px;font-weight:800}
 .offbar.off{background:#FFF1D6;color:#6B4100;border-bottom:1px solid #E8A33D}
@@ -541,9 +544,12 @@ function transporte(nome, token, args) {
     return enviarPost(nome, token, args);
   });
 }
-var APP_VERSAO = '30.12-a';
+var APP_VERSAO = '30.12-b';
 /** Novidades de cada versão: aparecem uma vez, na primeira abertura depois da atualização. */
 var NOVIDADES = [
+  { v: '30.12-b', motorista: [], gestao: [
+      ['Aviso de assinatura no app do motorista', 'Quando o motorista abre o app e tem um documento enviado para assinar, o aviso aparece na tela. Um toque leva direto para a página de assinatura.', { drive: true }]
+    ] },
   { v: '30.12-a', motorista: [], gestao: [
       ['Drive Control dentro do Romaneio', 'O fechamento com descontos, demonstrativos, recibos, assinaturas e boletos agora abre no menu lateral, em Drive Control. Vale o mesmo login do Romaneio: não tem mais outra senha.', { drive: true }]
     ] },
@@ -683,7 +689,8 @@ function checarNovidades() {
     (gestao ? n.gestao : n.motorista).forEach(function (i) { if (i[2] && i[2].drive && !(S.G.user && S.G.user.drive)) return; if (!i[2] || !i[2].so || [].concat(i[2].so).indexOf(vinc) >= 0) itens.push(i); });
   });
   if (!itens.length) return;
-  setTimeout(function () {
+  setTimeout(function abre() {
+    if (document.querySelector('#layer .modal')) return setTimeout(abre, 800);
     abrirModal('<div style="display:flex;align-items:center;gap:10px"><div class="ico-sq" style="width:44px;height:44px;background:#B6C54C;color:#0B2238;border-radius:12px">' + I.mais + '</div><div><b style="font-size:18px">Novidades da versão ' + APP_VERSAO + '</b><div style="font-size:12px;color:var(--muted, #5B6773)">O app foi atualizado. Veja o que mudou:</div></div></div>' +
       '<div style="display:flex;flex-direction:column;gap:10px;max-height:55vh;overflow:auto">' + itens.map(function (i) { return '<div style="display:flex;gap:10px;align-items:flex-start"><span style="color:#8FA02A;font-weight:900;margin-top:1px">✓</span><span style="font-size:14px;line-height:1.45"><b>' + esc(i[0]) + '</b><br><span style="color:var(--ink2, #3E4A55)">' + esc(i[1]) + '</span></span></div>'; }).join('') + '</div>' +
       '<button class="' + (gestao ? 'g-btn' : 'btn') + '" style="justify-content:center" data-a="fecharModal">ENTENDI</button>');
@@ -1226,7 +1233,7 @@ function aplicarEstado(est, destino) {
   if (est && est.recibos && !S.ver) pegarRecibosPendentes();
 }
 function fmtKm(n) { return String(Math.round(+n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
-function sairLocal() { ls('rd_token', null); ls('rd_base', null); ls('rd_ver', null); S.token = null; S.est = null; S.ver = null; S.dono = null; S.recPend = 0; ir(location.hash === '#gestao' || S.tela && S.tela.charAt(0) === 'g' ? 'glogin' : 'login'); }
+function sairLocal() { ls('rd_token', null); ls('rd_base', null); ls('rd_ver', null); S.token = null; S.est = null; S.ver = null; S.dono = null; S.recPend = 0; S.recDocs = []; S._recPendEm = 0; S._avisoEm = 0; clearTimeout(S._avisoT); ir(location.hash === '#gestao' || S.tela && S.tela.charAt(0) === 'g' ? 'glogin' : 'login'); }
 
 /* ---------- Login ---------- */
 FALAS.login = 'Digite seu CPF e sua senha de quatro números. Depois toque em entrar.';
@@ -1290,18 +1297,43 @@ function faixaVer() {
 }
 function avisoRecibos() {
   var corpo = document.querySelector('.m-app .m-body'); if (!corpo || document.getElementById('recAviso')) return;
-  var b = document.createElement('button'); b.id = 'recAviso'; b.className = 'rec-aviso'; b.setAttribute('data-a', 'recibos');
-  b.innerHTML = I.alerta + '<span style="flex:1"><b>' + S.recPend + (S.recPend === 1 ? ' recibo espera' : ' recibos esperam') + ' a sua assinatura.</b> Toque para conferir e assinar.</span><b>›</b>';
+  var um = S.recPend === 1 && (S.recDocs || [])[0];
+  var b = document.createElement('button'); b.id = 'recAviso'; b.className = 'rec-aviso'; b.setAttribute('data-a', 'recibos'); if (um) b.setAttribute('data-doc', um.id);
+  b.innerHTML = I.alerta + '<span style="flex:1"><b>' + S.recPend + (S.recPend === 1 ? ' documento espera' : ' documentos esperam') + ' a sua assinatura.</b> Toque para conferir e assinar.</span><b>›</b>';
   corpo.insertAdjacentElement('afterbegin', b);
+}
+var TELAS_AVISO = ['hoje', 'escolha'];
+/** Documento enviado esperando assinatura: abre na tela assim que a pessoa entra. Espera se ela estiver no meio de outra coisa. */
+function avisoAssinar() {
+  clearTimeout(S._avisoT);
+  if (!S.recPend || S.ver || !S.token || (S._avisoEm && Date.now() - S._avisoEm < 30 * 60000)) return;
+  if (document.querySelector('#layer .modal') || TELAS_AVISO.indexOf(S.tela) < 0) { S._avisoT = setTimeout(avisoAssinar, 1200); return; }
+  S._avisoEm = Date.now();
+  var docs = (S.recDocs || []).slice(0, 4), resto = S.recPend - docs.length;
+  abrirModal('<div style="display:flex;align-items:center;gap:12px"><div class="ico-sq" style="width:48px;height:48px;background:#FFF6E6;color:#8A5300;border-radius:12px;flex:none">' + I.lapis + '</div><b style="font-size:19px;line-height:1.25">' + (S.recPend === 1 ? 'Você tem um documento para assinar' : 'Você tem ' + S.recPend + ' documentos para assinar') + '</b></div>' +
+    docs.map(function (d) {
+      return '<button class="ass-doc" data-a="recibos" data-doc="' + esc(d.id) + '"><span style="flex:1"><b>Fechamento da ' + esc(String(d.periodo || '').toLowerCase()) + '</b>' + (d.motorista ? '<span>Motorista do seu caminhão: ' + esc(d.motorista) + '</span>' : '') + '<span>Toque aqui para conferir e assinar</span></span>' + I.seta + '</button>';
+    }).join('') +
+    (resto > 0 ? '<button class="btn out" data-a="recibos">VER TODOS</button>' : '') +
+    '<button class="btn out sm" data-a="fecharModal">AGORA NÃO</button>');
 }
 function pegarRecibosPendentes(fresco) {
   if (!fresco && S._recPendEm && Date.now() - S._recPendEm < 5 * 60000) return;
   S._recPendEm = Date.now();
+  var dono = S.token;
   call('recibosPendentes', fresco ? { fresco: true } : {}, true).then(function (r) {
-    var antes = S.recPend || 0; S.recPend = r && r.n || 0;
+    if (S.token !== dono || S.ver) return;   // saiu ou trocou de pessoa enquanto a resposta vinha
+    var antes = S.recPend || 0; S.recPend = r && r.n || 0; S.recDocs = r && r.docs || [];
     if (antes !== S.recPend && ['hoje', 'perfil', 'escolha'].indexOf(S.tela) >= 0 && !document.querySelector('.modal')) render();
+    avisoAssinar();
   }).catch(function () { });
 }
+/** Voltou para o app: confere de novo (na hora, se acabou de sair para assinar). */
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState !== 'visible' || !S.token || S.ver || !((S.est && S.est.recibos) || (S.dono && S.dono.recibos))) return;
+  var foi = S._foiAssinar; S._foiAssinar = false;
+  pegarRecibosPendentes(foi);
+});
 function voltarEscolha() {
   var base = ls('rd_base');
   S.ver = null; ls('rd_ver', null); S.est = null; S.dono = null;
@@ -1325,14 +1357,16 @@ ACOES.escVer = function (d) {
   }).catch(function (e) { S.ver = null; ls('rd_ver', null); S.token = base; ls('rd_token', base); falha(e); });
 };
 /** Abre a tela "Meus recibos" do sistema de fechamento, já identificado. */
-ACOES.recibos = function () {
+ACOES.recibos = function (d) {
+  var doc = d && d.doc || '', assinar = !!doc;
+  fecharModal(); S._foiAssinar = true; S._avisoEm = Date.now();
   var w = null;
-  try { w = window.open('', '_blank'); if (w) w.document.write('<p style="font:16px sans-serif;padding:24px;color:#0B3D61">Abrindo seus recibos…</p>'); } catch (e) { }
-  call('linkRecibos', {}).then(function (r) {
+  try { w = window.open('', '_blank'); if (w) w.document.write('<p style="font:16px sans-serif;padding:24px;color:#0B3D61">' + (assinar ? 'Abrindo o documento para assinar…' : 'Abrindo seus recibos…') + '</p>'); } catch (e) { }
+  call('linkRecibos', doc ? { doc: doc } : {}).then(function (r) {
     S._recPendEm = 0;
     if (w && !w.closed) { try { w.location.href = r.url; return; } catch (e) { } }
-    abrirModal('<b style="font-size:17px">Meus recibos</b><span style="font-size:14px;color:var(--ink2)">Toque no botão para abrir seus recibos.</span>' +
-      '<a class="btn" href="' + esc(r.url) + '" target="_blank" rel="noopener" data-a="fecharModal">ABRIR MEUS RECIBOS ' + I.seta + '</a><button class="btn out sm" data-a="fecharModal">FECHAR</button>');
+    abrirModal('<b style="font-size:17px">' + (assinar ? 'Documento para assinar' : 'Meus recibos') + '</b><span style="font-size:14px;color:var(--ink2)">Toque no botão para abrir.</span>' +
+      '<a class="btn" href="' + esc(r.url) + '" target="_blank" rel="noopener" data-a="fecharModal">' + (assinar ? 'CONFERIR E ASSINAR ' : 'ABRIR MEUS RECIBOS ') + I.seta + '</a><button class="btn out sm" data-a="fecharModal">FECHAR</button>');
   }).catch(function (e) { try { if (w) w.close(); } catch (x) { } falha(e); });
 };
 function carregarDono() {
