@@ -448,6 +448,9 @@ body{font-feature-settings:"tnum" 1}
 .g-side nav button.on svg{opacity:1;color:#B6C54C}
 .g-side .g-sec{font-size:10.5px;font-weight:800;letter-spacing:1.2px;color:#8FA8BD;padding:0 12px;margin-top:6px}
 .g-main{padding:32px 40px 56px}
+.g-main.g-inteira{padding:0;background:#F3F4F6}
+.dc-quadro{display:block;width:100%;border:0;height:100vh;height:100dvh;background:#0B3D61}
+.dc-espera{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:60vh;padding:24px;text-align:center;font-weight:600}
 .g-wrap{max-width:1380px;gap:20px}
 .g-h1{font-size:25px;letter-spacing:.3px}
 .g-sub{font-size:13px;margin-top:4px;color:#5B6773}
@@ -492,6 +495,7 @@ table.g tbody tr:not(.aj):not(.dif):not(.falta):not(.sobra):not(.day):hover td{b
   .g-side nav button.on{border-bottom-color:#B6C54C}
   .g-side .g-sec,.g-side > div[style*="flex:1"]{display:none}
   .g-main{padding:20px 16px 40px}
+  .g-main.g-inteira{padding:0}
   .g-grid > .g-f.wide{grid-column:auto}
 }
 </style>
@@ -523,7 +527,7 @@ var API_URL = window.ROMANEIO_API || '';
 function transporte(nome, token, args) {
   if (NO_GOOGLE) {
     return new Promise(function (res, rej) {
-      var feito = false, lim = setTimeout(function () { if (feito) return; feito = true; var e = new Error('A internet está muito lenta e o envio não terminou. Tente de novo.'); e.rede = true; rej(e); }, nome === 'enviarFoto' ? 90000 : 60000);
+      var feito = false, lim = setTimeout(function () { if (feito) return; feito = true; var e = new Error('A internet está muito lenta e o envio não terminou. Tente de novo.'); e.rede = true; rej(e); }, nome === 'gDriveControl' ? 340000 : nome === 'enviarFoto' ? 90000 : 60000);
       google.script.run.withSuccessHandler(function (r) { if (feito) return; feito = true; clearTimeout(lim); res(r); })
         .withFailureHandler(function (e) { if (feito) return; feito = true; clearTimeout(lim); rej(new Error(e && e.message ? e.message : 'Sem conexão. Tente de novo.')); })
         .api(nome, token, args);
@@ -537,9 +541,12 @@ function transporte(nome, token, args) {
     return enviarPost(nome, token, args);
   });
 }
-var APP_VERSAO = '29.12-a';
+var APP_VERSAO = '30.12-a';
 /** Novidades de cada versão: aparecem uma vez, na primeira abertura depois da atualização. */
 var NOVIDADES = [
+  { v: '30.12-a', motorista: [], gestao: [
+      ['Drive Control dentro do Romaneio', 'O fechamento com descontos, demonstrativos, recibos, assinaturas e boletos agora abre no menu lateral, em Drive Control. Vale o mesmo login do Romaneio: não tem mais outra senha.', { drive: true }]
+    ] },
   { v: '29.12-a', motorista: [
       ['Dono do caminhão', 'Se você é dono do caminhão que outro motorista dirige, ao entrar o app pergunta se você quer abrir o SEU app ou acompanhar o app do motorista. Acompanhando, você vê tudo, mas não lança nem muda nada.'],
       ['Meus recibos', 'Os recibos da quinzena aparecem no app: em Perfil, toque em "Meus recibos" para conferir e assinar. Quando o caminhão é de outra pessoa, quem assina o recibo é o dono.']
@@ -673,7 +680,7 @@ function checarNovidades() {
   var ordem = function (v) { var m = String(v || '').match(/(\d\d)\.(\d\d)-(\w)/); return m ? m[2] + m[1] + m[3] : ''; };   // versão = dia.mês-letra
   NOVIDADES.forEach(function (n) {
     if (visto ? !(ordem(n.v) > ordem(visto) || n.v === APP_VERSAO) : n.v !== APP_VERSAO) return;   // instalação nova: só a versão atual
-    (gestao ? n.gestao : n.motorista).forEach(function (i) { if (!i[2] || !i[2].so || [].concat(i[2].so).indexOf(vinc) >= 0) itens.push(i); });
+    (gestao ? n.gestao : n.motorista).forEach(function (i) { if (i[2] && i[2].drive && !(S.G.user && S.G.user.drive)) return; if (!i[2] || !i[2].so || [].concat(i[2].so).indexOf(vinc) >= 0) itens.push(i); });
   });
   if (!itens.length) return;
   setTimeout(function () {
@@ -693,7 +700,7 @@ function erroRede(msg) { var e = new Error(msg); e.rede = true; return e; }
 function enviarPost(nome, token, args) {
   var ctrl = window.AbortController ? new AbortController() : null;
   // sinal fraco: não fica esperando para sempre. Foto com modo offline: em 35 s fica guardada no celular e o motorista segue
-  var limite = ctrl ? setTimeout(function () { ctrl.abort(); }, nome === 'enviarFoto' ? (OFF.ativo ? 35000 : 90000) : 45000) : 0;
+  var limite = ctrl ? setTimeout(function () { ctrl.abort(); }, nome === 'gDriveControl' ? 340000 : nome === 'enviarFoto' ? (OFF.ativo ? 35000 : 90000) : 45000) : 0;
   return fetch(String(API_URL).trim(), { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ nome: nome, token: token, args: args }), signal: ctrl ? ctrl.signal : undefined })
     .then(function (r) { clearTimeout(limite); if (!r.ok) throw erroRede('O servidor não respondeu (' + r.status + '). Tente de novo.'); return r.text(); },
       function () { clearTimeout(limite); throw erroRede(navigator.onLine === false ? 'Sem internet.' : 'Não consegui falar com o Apps Script. Confira a internet. Se a internet estiver ok, confira se a implantação está como "Qualquer pessoa". [versão ' + APP_VERSAO + ']'); });
@@ -2481,16 +2488,52 @@ function gLayout(ativo, conteudo) {
     gcomb: '<path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M3 21h12M7 8h4"/><path d="M14 10h2a2 2 0 0 1 2 2v4a1.5 1.5 0 0 0 3 0V8l-3-3"/>',
     gcad: '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6"/>',
     grel: '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>',
+    gdrive: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
     glog: '<path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/>',
     gdia: '<path d="M3 17h2l2-6h9l3 6h2"/><circle cx="7.5" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/><path d="M9 11V7h5l2 4"/>'
   };
   var b = function (t, n) { if (!podeTela(t)) return ''; return '<button class="' + (ativo === t ? 'on' : '') + '" data-a="gNav" data-t="' + t + '"' + (ativo === t ? ' aria-current="page"' : '') + '><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IG[t] + '</svg>' + n + '</button>'; };
   return '<div class="g-app"><aside class="g-side"><div style="display:flex;flex-direction:column;gap:8px;padding:0 8px"><img src="' + LOGO_NEG + '" alt="Romaneio Digital Mucuripe" style="width:176px;height:auto"></div>' +
-    '<nav aria-label="Menu da gestão"><span class="g-sec">OPERAÇÃO</span>' + b('gpainel', 'Produção') + b('gdia', 'Motoristas do dia') + b('gmapa', 'Mapa produtivo') + b('gconf', 'Conferência') + b('gexpress', 'Verificação express') + b('gkm', 'Registro de KM') + b('gcomb', 'Combustível') + b('gfech', 'Fechamento') +
+    '<nav aria-label="Menu da gestão"><span class="g-sec">OPERAÇÃO</span>' + b('gpainel', 'Produção') + b('gdia', 'Motoristas do dia') + b('gmapa', 'Mapa produtivo') + b('gconf', 'Conferência') + b('gexpress', 'Verificação express') + b('gkm', 'Registro de KM') + b('gcomb', 'Combustível') + b('gfech', 'Fechamento') + b('gdrive', 'Drive Control') +
     (limitado() ? '' : '<span class="g-sec">ADMINISTRAÇÃO</span>' + b('gcad', 'Cadastros') + b('grel', 'Relatórios') + b('glog', 'Log de alterações')) + '</nav><div style="flex:1"></div>' +
     '<div style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:rgba(255,255,255,.08)"><div style="width:34px;height:34px;border-radius:17px;background:#B6C54C;color:#0B3D61;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px">' + esc(iniciais(u.nome || u.usuario) || 'U') + '</div><div style="flex:1;display:flex;flex-direction:column"><b style="font-size:13px">' + esc(String(u.nome || u.usuario || '').split(' ')[0]) + '</b><span style="font-size:10px;font-weight:800;color:#B6C54C;letter-spacing:1px">PERFIL ' + esc((NOME_PERFIL[u.perfil] || u.perfil || '').toUpperCase()) + '</span></div><button class="g-btn sm out" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.4)" data-a="gSair">Sair</button></div></aside>' +
-    '<main class="g-main"><div class="g-wrap">' + conteudo + '</div></main></div>';
+    (ativo === 'gdrive' ? '<main class="g-main g-inteira">' + conteudo + '</main></div>' : '<main class="g-main"><div class="g-wrap">' + conteudo + '</div></main></div>');
 }
+
+/* ---------- Drive Control: a tela vem do servidor e abre num quadro, com o login do Romaneio ---------- */
+window.DC_PONTE = {
+  enviar: function (nome, corpo) { return transporte(nome, nome === 'gDriveControl' ? S.token : '', corpo); },
+  sair: function () { if (S.tela !== 'gdrive') return; sairLocal(); toast('Sua sessão expirou. Entre de novo.', true); },
+  reabrir: function () { if (S.tela === 'gdrive') { S.G.dcTela = ''; ir('gdrive'); } }
+};
+TELAS.gdrive = function () {
+  return gLayout('gdrive', '<div id="dcCaixa"><div class="dc-espera" role="status">Abrindo o Drive Control…</div></div>');
+};
+TELAS.gdrive.depois = function () {
+  var ex = window.DC_EX || ''; window.DC_EX = '';
+  if (S.G.dcTela && !ex) return montarDrive(S.G.dcTela);
+  call('gDriveControl', { fn: 'tela', args: [ex], aparelho: '' }).then(function (html) {
+    if (!ex) S.G.dcTela = html;   // fica na memória: a próxima abertura não busca a tela de novo
+    montarDrive(html);
+  }).catch(function (e) {
+    var cx = document.getElementById('dcCaixa'); if (!cx) return falha(e);
+    cx.innerHTML = '<div class="dc-espera"><span>' + esc(e.message) + '</span><button class="g-btn" data-a="dcReabrir">Tentar de novo</button></div>';
+  });
+};
+ACOES.dcReabrir = function () { ir('gdrive'); };
+function montarDrive(html) {
+  var cx = document.getElementById('dcCaixa'); if (!cx || S.tela !== 'gdrive') return;
+  var q = document.createElement('iframe'); q.className = 'dc-quadro'; q.title = 'Drive Control'; q.setAttribute('allow', 'clipboard-write'); q.srcdoc = html;
+  cx.innerHTML = ''; cx.appendChild(q); ajustarDrive();
+}
+/** No celular o menu fica em cima: o quadro ocupa o resto da tela. */
+function ajustarDrive() {
+  var q = document.querySelector('.dc-quadro'); if (!q) return;
+  var topo = q.getBoundingClientRect().top + window.pageYOffset;
+  q.style.height = topo > 8 ? Math.max(480, window.innerHeight - topo) + 'px' : '';
+}
+window.addEventListener('resize', ajustarDrive);
+
 ACOES.gNav = function (d, el) {
   S.G.detPer = null;
   if (d.t === 'gconf') limparConferencia();   // a conferência sempre abre vazia
@@ -2504,19 +2547,19 @@ function limparFiltros() {
   S.G.vinc = 'TODOS'; S.G.cVinc = 'TODOS'; S.G.pAberto = {}; S.G.pMotAberto = {}; S.G.fAberto = {}; S.G.mapa = null;
   S.G.confVolta = ''; S.G.pcf = null; S.G.confTipo = 'prod'; S.G.det = null;
 }
-ACOES.gSair = function () { call('sair').finally(function () { ls('rd_token', null); S.token = null; ir('glogin'); }); };
+ACOES.gSair = function () { S.G.dcTela = ''; call('sair').finally(function () { ls('rd_token', null); S.token = null; ir('glogin'); }); };
 function master() { return S.G.user && S.G.user.perfil === 'MASTER'; }
 /* Custos extras e quem pode lançar cada um (igual ao servidor). */
 var EXTRAS_REGRA = { MANOBRA: ['AVULSO', 'AGREGADO', 'CLT'], 'HORA PARADA': ['AVULSO', 'AGREGADO', 'CLT'], BATENDO: ['AGREGADO'], 'MEIA DIÁRIA': ['AVULSO'], 'DIÁRIA COMPLETA': ['AVULSO'] };
 var EXTRAS_PADRAO = Object.keys(EXTRAS_REGRA), EXTRAS_TRAJETO = ['BATENDO'];
 /* Perfis com acesso limitado: só estas telas (o servidor também recusa o resto). */
 var TELAS_PERFIL = { MANUTENCAO: ['gkm', 'gcomb'], OPERACIONAL: ['gpainel', 'gdia'] };
-var TELAS_GESTAO = ['gpainel', 'gdia', 'gmapa', 'gconf', 'gexpress', 'gdetalhe', 'gkm', 'gcomb', 'gfech', 'gcad', 'grel', 'glog'];
+var TELAS_GESTAO = ['gpainel', 'gdia', 'gmapa', 'gconf', 'gexpress', 'gdetalhe', 'gkm', 'gcomb', 'gfech', 'gdrive', 'gcad', 'grel', 'glog'];
 var NOME_PERFIL = { MASTER: 'Master', GESTAO: 'Gestão', OPERACIONAL: 'Operacional', MANUTENCAO: 'Manutenção' };
 function perfilG() { return S.G.user ? S.G.user.perfil : ''; }
 function limitado() { return !!TELAS_PERFIL[perfilG()]; }
-function podeTela(t) { var l = TELAS_PERFIL[perfilG()]; if (t === 'glog') return master(); return !l || l.indexOf(t) >= 0; }
-function telaInicialG() { var l = TELAS_PERFIL[perfilG()]; return l ? l[0] : 'gpainel'; }
+function podeTela(t) { var l = TELAS_PERFIL[perfilG()]; if (t === 'gdrive') return !!(S.G.user && S.G.user.drive); if (t === 'glog') return master(); return !l || l.indexOf(t) >= 0; }
+function telaInicialG() { if (window.DC_EX && podeTela('gdrive')) return 'gdrive'; var l = TELAS_PERFIL[perfilG()]; return l ? l[0] : 'gpainel'; }
 function gPeriodoPadrao() { if (!S.G.per) { var q = quinzenaAtual(); S.G.per = periodoQ(q.ano, q.mes, q.q); } return S.G.per; }
 function gMotoristasCache() { return S.G.mots ? Promise.resolve(S.G.mots) : call('gMotoristas', {}, true).then(function (l) { S.G.mots = l; return l; }); }
 function gVeiculosCache() { return S.G.veis ? Promise.resolve(S.G.veis) : call('gVeiculos', {}, true).then(function (l) { S.G.veis = l; return l; }); }
@@ -3842,16 +3885,17 @@ function desenharUsu(l) {
     document.getElementById('cadBox').innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start"><section class="g-card" style="flex:0 1 380px;min-width:300px;display:flex;flex-direction:column;gap:12px"><b style="font-size:16px">Usuário da gestão</b>' +
       '<div class="g-f"><label for="uUser">Usuário *</label><input id="uUser" class="g-in" style="text-transform:uppercase" placeholder="000.000.000-00 ou nome" data-i="mascUsuario"></div><div class="g-f"><label for="uNome">Nome</label><input id="uNome" class="g-in"></div>' +
       '<div class="g-f"><label for="uPerfil">Perfil</label><select id="uPerfil" class="g-in"><option value="GESTAO">GESTÃO – busca e baixa tabelas</option><option value="MASTER">MASTER – vê tudo e ajusta valores</option><option value="OPERACIONAL">OPERACIONAL – Produção e Motoristas do dia</option><option value="MANUTENCAO">MANUTENÇÃO – Registro de KM e Combustível</option></select></div>' +
+      '<div class="g-f"><label for="uDrive">Acesso ao Drive Control</label><select id="uDrive" class="g-in"><option value="">SEM ACESSO</option><option value="CONSULTA">CONSULTA – só vê</option><option value="FINANCEIRO">FINANCEIRO – importa, desconta, gera e envia recibos</option></select><span class="g-sub" style="font-size:12px">O Master sempre entra, como administrador.</span></div>' +
       '<div class="g-f"><label for="uEmail">E-mail (para recuperar a senha)</label><input id="uEmail" class="g-in" type="email"></div>' +
       '<div class="g-f"><label for="uSenha">Senha (mín. 6) – vazio mantém a atual</label><input id="uSenha" class="g-in" type="password"></div><button class="g-btn" style="justify-content:center" data-a="cadSalvarUsu">Salvar usuário</button></section>' +
       '<section class="g-tablebox" style="flex:2 1 420px"><div class="hd">' + segAtivos('usu', l) + '</div><div class="g-scroll"><table class="g"><thead><tr><th>Usuário</th><th>Nome</th><th>E-mail</th><th>Perfil</th><th></th></tr></thead><tbody>' +
       (soDoFiltro('usu', l).length ? '' : linhaVazia(5, 'usu')) +
-      soDoFiltro('usu', l).map(function (u) { return '<tr><td><b>' + esc(u.usuario) + '</b></td><td>' + esc(u.nome) + '</td><td>' + (u.email ? esc(u.email) : '<span style="color:#8A5300">sem e-mail</span>') + '</td><td><span class="g-chip" style="background:' + (u.perfil === 'MASTER' ? '#0B3D61;color:#fff' : u.perfil === 'OPERACIONAL' ? '#E3F0FA;color:#145A90' : u.perfil === 'MANUTENCAO' ? '#FFF1D6;color:#8A5300' : '#E6EAEE;color:#3E4A55') + '">' + (NOME_PERFIL[u.perfil] || u.perfil).toUpperCase() + '</span>' + (S.G.user && S.G.user.usuario === u.usuario ? ' <span class="g-chip" style="background:#F1F4D6;color:#4A5200">VOCÊ</span>' : '') + '</td><td style="white-space:nowrap;text-align:right"><button class="g-btn sm out" data-a="usuEditar" data-u="' + esc(u.usuario) + '" data-n="' + esc(u.nome) + '" data-e="' + esc(u.email || '') + '" data-p="' + u.perfil + '">Editar</button> ' +
+      soDoFiltro('usu', l).map(function (u) { return '<tr><td><b>' + esc(u.usuario) + '</b></td><td>' + esc(u.nome) + '</td><td>' + (u.email ? esc(u.email) : '<span style="color:#8A5300">sem e-mail</span>') + '</td><td><span class="g-chip" style="background:' + (u.perfil === 'MASTER' ? '#0B3D61;color:#fff' : u.perfil === 'OPERACIONAL' ? '#E3F0FA;color:#145A90' : u.perfil === 'MANUTENCAO' ? '#FFF1D6;color:#8A5300' : '#E6EAEE;color:#3E4A55') + '">' + (NOME_PERFIL[u.perfil] || u.perfil).toUpperCase() + '</span>' + (u.drive_control && u.perfil !== 'MASTER' ? ' <span class="g-chip" style="background:#E3F0FA;color:#145A90">DRIVE CONTROL: ' + esc(u.drive_control.toUpperCase()) + '</span>' : '') + (S.G.user && S.G.user.usuario === u.usuario ? ' <span class="g-chip" style="background:#F1F4D6;color:#4A5200">VOCÊ</span>' : '') + '</td><td style="white-space:nowrap;text-align:right"><button class="g-btn sm out" data-a="usuEditar" data-u="' + esc(u.usuario) + '" data-n="' + esc(u.nome) + '" data-e="' + esc(u.email || '') + '" data-p="' + u.perfil + '" data-dc="' + (u.perfil === 'MASTER' ? '' : esc(String(u.drive_control || '').toUpperCase())) + '">Editar</button> ' +
         (u.ativo ? (S.G.user && S.G.user.usuario === u.usuario ? '' : '<button class="g-btn sm out" style="border-color:#C2410C;color:#C2410C" data-a="usuAtivar" data-u="' + esc(u.usuario) + '" data-on="0">Desativar</button>') : '<button class="g-btn sm lime" data-a="usuAtivar" data-u="' + esc(u.usuario) + '" data-on="1">Reativar</button>') + '</td></tr>'; }).join('') + '</tbody></table></div></section></div>';
   })();
 }
-ACOES.usuEditar = function (d) { document.getElementById('uUser').value = d.u; document.getElementById('uNome').value = d.n; document.getElementById('uEmail').value = d.e; document.getElementById('uPerfil').value = d.p; document.getElementById('uSenha').value = ''; document.getElementById('uUser').focus(); };
-ACOES.cadSalvarUsu = function () { call('gSalvarUsuario', { usuario: document.getElementById('uUser').value, nome: document.getElementById('uNome').value, perfil: document.getElementById('uPerfil').value, email: document.getElementById('uEmail').value, senha: document.getElementById('uSenha').value }).then(function (l) { S.G.usus = l; desenharUsu(l); toast('Usuário salvo.'); }).catch(falha); };
+ACOES.usuEditar = function (d) { document.getElementById('uUser').value = d.u; document.getElementById('uNome').value = d.n; document.getElementById('uEmail').value = d.e; document.getElementById('uPerfil').value = d.p; document.getElementById('uDrive').value = d.dc || ''; document.getElementById('uSenha').value = ''; document.getElementById('uUser').focus(); };
+ACOES.cadSalvarUsu = function () { call('gSalvarUsuario', { usuario: document.getElementById('uUser').value, nome: document.getElementById('uNome').value, perfil: document.getElementById('uPerfil').value, drive_control: document.getElementById('uDrive').value, email: document.getElementById('uEmail').value, senha: document.getElementById('uSenha').value }).then(function (l) { S.G.usus = l; desenharUsu(l); toast('Usuário salvo.'); }).catch(falha); };
 
 /* ---------- Combustível (gestão) ---------- */
 TELAS.gcomb = function () {
@@ -4708,7 +4752,7 @@ function baixarArquivo(r) {
 aplicarTema();
 if (window.matchMedia) { try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', aplicarTema); } catch (e) { } }
 (function iniciar() {
-  var gestao = location.hash === '#gestao' || ls('rd_tipo') === 'GESTAO';
+  var gestao = location.hash === '#gestao' || ls('rd_tipo') === 'GESTAO' || !!window.DC_EX;
   if (!S.token) return ir(gestao ? 'glogin' : 'login');
   S.ver = gestao ? null : jsonLs('rd_ver');
   // estava acompanhando alguém e abriu sem internet: volta para o próprio app (que funciona sem internet)
